@@ -50,6 +50,15 @@ export default {
           DEFAULT: "hsl(var(--card))",
           foreground: "hsl(var(--card-foreground))",
         },
+        wallet: {
+          mpesa: "hsl(var(--wallet-mpesa))",
+          emola: "hsl(var(--wallet-emola))",
+          mkesh: "hsl(var(--wallet-mkesh))",
+        },
+        status: {
+          pending: "hsl(var(--status-pending))",
+          review: "hsl(var(--status-review))",
+        },
         header: {
           DEFAULT: "hsl(var(--header-bg))",
           foreground: "hsl(var(--header-foreground))",

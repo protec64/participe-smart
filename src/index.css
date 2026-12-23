@@ -109,6 +109,9 @@
     --popover: 0 0% 100%; --popover-foreground: 0 0% 9%;
     --muted: 220 18% 97%; --muted-foreground: 215.385 16.318% 46.863%;
     --border: 214.286 31.818% 91.373%; --input: 214.286 31.818% 91.373%; --ring: 142.128 76.216% 36.275%;
+    /* Mobile wallets and order states */
+    --wallet-mpesa: 356 86% 47%; --wallet-emola: 24 92% 50%; --wallet-mkesh: 45 97% 52%;
+    --status-pending: 27 92% 42%; --status-review: 217 85% 48%;
   }
   .checkout-emerald { --primary: 158 65% 30%; --ring: 158 65% 30%; }
   .checkout-teal { --primary: 175 65% 30%; --ring: 175 65% 30%; }

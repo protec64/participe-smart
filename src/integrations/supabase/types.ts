@@ -117,7 +117,9 @@ export type Database = {
           meta_pixel_enabled: boolean
           meta_test_event_code: string
           meta_test_mode: boolean
+          payment_wallets: NonNullable<Json>
           pixel_id: string
+          seller_notice: string
           store_name: string
           updated_at: string
           whatsapp: string
@@ -137,7 +139,9 @@ export type Database = {
           meta_pixel_enabled?: boolean
           meta_test_event_code?: string
           meta_test_mode?: boolean
+          payment_wallets?: NonNullable<Json>
           pixel_id?: string
+          seller_notice?: string
           store_name?: string
           updated_at?: string
           whatsapp?: string
@@ -156,7 +160,9 @@ export type Database = {
           meta_pixel_enabled?: boolean
           meta_test_event_code?: string
           meta_test_mode?: boolean
+          payment_wallets?: NonNullable<Json>
           pixel_id?: string
+          seller_notice?: string
           store_name?: string
           updated_at?: string
           whatsapp?: string
@@ -722,6 +728,60 @@ export type Database = {
           },
         ]
       }
+      payment_proofs: {
+        Row: {
+          created_at: string
+          deleted_at: string | null
+          id: string
+          mime_type: string
+          order_id: string
+          reviewed_at: string | null
+          reviewed_by: string | null
+          size_bytes: number
+          status: string
+          storage_path: string
+          updated_at: string
+          wallet: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          deleted_at?: string | null
+          id?: string
+          mime_type: string
+          order_id: string
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          size_bytes: number
+          status?: string
+          storage_path: string
+          updated_at?: string
+          wallet: string
+        }
+        Update: {
+          created_at?: string
+          deleted_at?: string | null
+          id?: string
+          mime_type?: string
+          order_id?: string
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          size_bytes?: number
+          status?: string
+          storage_path?: string
+          updated_at?: string
+          wallet?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "payment_proofs_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "orders"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       shipping_methods: {
         Row: {
           active: boolean
@@ -999,6 +1059,122 @@ export type Database = {
       }
       record_order_contact: {
         Args: { p_event: string; p_hash: string }
+        Returns: {
+          advertising_at_order: boolean
+          capability_hash: string
+          city: string
+          client_ip: string | null
+          client_user_agent: string
+          consent_id: string
+          created_at: string
+          currency: string
+          customer_name: string
+          deleted_at: string | null
+          email: string | null
+          fbc: string | null
+          fbclid: string | null
+          fbp: string | null
+          house_number: string
+          id: string
+          is_test: boolean
+          matching_at_order: boolean
+          neighbourhood: string
+          notes: string
+          order_number: string
+          paid_at: string | null
+          paid_by: string | null
+          payment_method: string | null
+          payment_reference: string | null
+          phone: string
+          product_id: string
+          product_image: string
+          product_name: string
+          province: string
+          quantity: number
+          reference_point: string
+          shipping_cents: number
+          shipping_id: string
+          shipping_name: string
+          source_url: string
+          status: string
+          street: string
+          total_cents: number
+          unit_price_cents: number
+          updated_at: string
+          utm: NonNullable<Json>
+          whatsapp_click_count: number
+          whatsapp_clicked_at: string | null
+        }
+        SetofOptions: {
+          from: "*"
+          to: "orders"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      review_payment_proof: {
+        Args: { p_decision: string; p_order: string }
+        Returns: {
+          advertising_at_order: boolean
+          capability_hash: string
+          city: string
+          client_ip: string | null
+          client_user_agent: string
+          consent_id: string
+          created_at: string
+          currency: string
+          customer_name: string
+          deleted_at: string | null
+          email: string | null
+          fbc: string | null
+          fbclid: string | null
+          fbp: string | null
+          house_number: string
+          id: string
+          is_test: boolean
+          matching_at_order: boolean
+          neighbourhood: string
+          notes: string
+          order_number: string
+          paid_at: string | null
+          paid_by: string | null
+          payment_method: string | null
+          payment_reference: string | null
+          phone: string
+          product_id: string
+          product_image: string
+          product_name: string
+          province: string
+          quantity: number
+          reference_point: string
+          shipping_cents: number
+          shipping_id: string
+          shipping_name: string
+          source_url: string
+          status: string
+          street: string
+          total_cents: number
+          unit_price_cents: number
+          updated_at: string
+          utm: NonNullable<Json>
+          whatsapp_click_count: number
+          whatsapp_clicked_at: string | null
+        }
+        SetofOptions: {
+          from: "*"
+          to: "orders"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      submit_payment_proof: {
+        Args: {
+          p_hash: string
+          p_mime: string
+          p_path: string
+          p_size: number
+          p_wallet: string
+        }
         Returns: {
           advertising_at_order: boolean
           capability_hash: string

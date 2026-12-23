@@ -1,5 +1,6 @@
 import { z } from 'npm:zod@3';
 import { adminClient, corsHeaders, response, hash, provinces, receipt } from '../_shared/manual.ts';
+import { PROOF_BUCKET, MAX_PROOF_BYTES, WALLETS, PROOF_TYPES, PROOF_OPEN, readWallets, sniffProof, proofPathValid, type WalletId, type ProofMime } from './proof.ts';
 import { SITE_EVENTS, sendMeta, sendSiteEvents, processDueMetaEvents } from '../_shared/meta.ts';
 
 const NOTICE_VERSION = 'mz-checkout-v2';
@@ -15,7 +16,11 @@ const visit = base.extend({ action: z.literal('visit'), visitor_id: z.string().u
 // "capability" is the visitor's opaque device identifier: it keys the visitor's permission record.
 const track = base.extend({ action: z.literal('track'), ...choices, events: z.array(z.object({ name: z.enum(SITE_EVENTS), event_id: z.string().uuid() })).max(3).default([]), source_url: z.string().url().max(500), page_title: z.string().trim().max(250).optional(), page_category: z.string().trim().max(60).optional(), product_legacy_id: z.number().int().min(1).max(5).optional(), checkout: z.boolean().default(false), ...identifiers });
 const order = base.extend({ action: z.literal('create'), user_agent: z.string().max(500).optional(), data: z.object({ customer_name: short.min(2), phone: z.string().regex(/^2588[2-7][0-9]{7}$/), email: z.union([z.string().email().max(255), z.literal('')]), province: z.enum(provinces), city: short.min(2), neighbourhood: short.min(2), street: z.string().trim().max(150), house_number: z.string().trim().max(30), reference_point: z.string().trim().min(3).max(300), notes: z.string().trim().max(1000), product_id: z.string().uuid(), shipping_id: z.string().uuid(), quantity: z.number().int().min(1).max(10), expected_unit: z.number().int().min(0), expected_shipping: z.number().int().min(0), utm: z.record(z.string().max(300)).refine(v => Object.keys(v).length <= 15), fbclid: z.string().max(300).optional(), fbp: z.string().max(300).optional(), fbc: z.string().max(300).optional(), source_url: z.string().url().max(500), website: z.string().max(0) }) });
-const schema = z.discriminatedUnion('action', [consent, visit, track, order, base.extend({ action: z.literal('receipt') }), base.extend({ action: z.literal('contact'), event_id: z.string().uuid() })]);
+const walletIds = Object.keys(WALLETS) as [WalletId, ...WalletId[]];
+const proofMimes = Object.keys(PROOF_TYPES) as [ProofMime, ...ProofMime[]];
+const proofStart = base.extend({ action: z.literal('proof_start'), wallet: z.enum(walletIds), mime: z.enum(proofMimes), size: z.number().int().min(1).max(MAX_PROOF_BYTES) });
+const proofSubmit = base.extend({ action: z.literal('proof_submit'), wallet: z.enum(walletIds), path: z.string().max(200) });
+const schema = z.discriminatedUnion('action', [consent, visit, track, order, proofStart, proofSubmit, base.extend({ action: z.literal('receipt') }), base.extend({ action: z.literal('contact'), event_id: z.string().uuid() })]);
 
 type Db = ReturnType<typeof adminClient>;
 function cleanUrl(url: string) { const u = new URL(url); u.search = ''; u.hash = ''; return u.href; }
@@ -35,6 +40,30 @@ async function saveConsent(db: Db, capabilityHash: string, c: { advertising: boo
 async function orderEventIds(db: Db, orderId: string) {
   const { data } = await db.from('meta_events').select('event_name,event_id').eq('order_id', orderId);
   return Object.fromEntries((data ?? []).map(e => [e.event_name, e.event_id]));
+}
+
+/** What the payment page needs: the receiving wallets, the seller notice and the latest proof. Never customer data. */
+async function paymentInfo(db: Db, orderId: string) {
+  const [{ data: cfg }, { data: proof }] = await Promise.all([
+    db.from('checkout_settings').select('store_name,payment_wallets,seller_notice').eq('id', 1).maybeSingle(),
+    db.from('payment_proofs').select('wallet,status,created_at').eq('order_id', orderId).order('created_at', { ascending: false }).limit(1).maybeSingle(),
+  ]);
+  return { wallets: readWallets(cfg?.payment_wallets), seller_notice: cfg?.seller_notice ?? '', store_name: cfg?.store_name ?? '', proof: proof ?? null };
+}
+const PROOF_CLOSED = 'Esta encomenda não aceita comprovativos neste momento';
+async function proofOrder(db: Db, capabilityHash: string) {
+  const { data: o } = await db.from('orders').select('id,status,paid_at,deleted_at').eq('capability_hash', capabilityHash).maybeSingle();
+  if (!o || o.deleted_at) return { error: 'Encomenda não encontrada' };
+  if (o.paid_at || !PROOF_OPEN.includes(o.status)) return { error: PROOF_CLOSED };
+  return { o };
+}
+/** Reads only the first bytes of the stored file to check what it really is. */
+async function firstBytes(db: Db, path: string) {
+  const { data: link } = await db.storage.from(PROOF_BUCKET).createSignedUrl(path, 60);
+  if (!link) return new Uint8Array();
+  const res = await fetch(link.signedUrl, { headers: { Range: 'bytes=0-15' } });
+  const reader = res.body?.getReader(); const chunk = await reader?.read(); await reader?.cancel().catch(() => null);
+  return chunk?.value ?? new Uint8Array();
 }
 
 Deno.serve(async req => {
@@ -98,15 +127,41 @@ Deno.serve(async req => {
       return response({ order: receipt(o), event_id: ids.Lead, events: ids });
     }
 
+    if (body.action === 'proof_start') {
+      const found = await proofOrder(db, capabilityHash); if (!found.o) return response({ error: found.error }, 400);
+      // Files that were uploaded but never submitted are discarded, so a device cannot fill the storage.
+      const [{ data: files }, { data: kept }] = await Promise.all([db.storage.from(PROOF_BUCKET).list(found.o.id, { limit: 100 }), db.from('payment_proofs').select('storage_path').eq('order_id', found.o.id)]);
+      const used = new Set((kept ?? []).map(k => k.storage_path));
+      if (used.size >= 10) return response({ error: 'Limite de comprovativos atingido para esta encomenda.' }, 400);
+      const stale = (files ?? []).map(f => `${found.o.id}/${f.name}`).filter(p => !used.has(p));
+      if (stale.length) await db.storage.from(PROOF_BUCKET).remove(stale);
+      const path = `${found.o.id}/${crypto.randomUUID()}.${PROOF_TYPES[body.mime]}`;
+      const { data: signed, error } = await db.storage.from(PROOF_BUCKET).createSignedUploadUrl(path); if (error || !signed) throw error;
+      return response({ path, token: signed.token });
+    }
+
     let o;
-    if (body.action === 'contact') { const result = await db.rpc('record_order_contact', { p_hash: capabilityHash, p_event: body.event_id }); if (result.error) throw result.error; o = result.data; }
+    if (body.action === 'proof_submit') {
+      const found = await proofOrder(db, capabilityHash); if (!found.o) return response({ error: found.error }, 400);
+      if (!proofPathValid(found.o.id, body.path)) return response({ error: 'Ficheiro inválido' }, 400);
+      const name = body.path.split('/')[1];
+      const { data: files } = await db.storage.from(PROOF_BUCKET).list(found.o.id, { search: name });
+      const file = files?.find(f => f.name === name); if (!file) return response({ error: 'O ficheiro não chegou. Envie novamente.' }, 400);
+      const size = Number(file.metadata?.size); const kind = sniffProof(await firstBytes(db, body.path));
+      if (!kind || !size || size > MAX_PROOF_BYTES) { await db.storage.from(PROOF_BUCKET).remove([body.path]); return response({ error: 'Ficheiro inválido. Envie uma imagem JPG, PNG, WEBP ou um PDF até 10 MB.' }, 400); }
+      const result = await db.rpc('submit_payment_proof', { p_hash: capabilityHash, p_wallet: WALLETS[body.wallet], p_path: body.path, p_mime: kind, p_size: size });
+      if (result.error) return response({ error: result.error.message }, 400);
+      o = result.data;
+    }
+    else if (body.action === 'contact') { const result = await db.rpc('record_order_contact', { p_hash: capabilityHash, p_event: body.event_id }); if (result.error) throw result.error; o = result.data; }
     else { const result = await db.from('orders').select('*').eq('capability_hash', capabilityHash).maybeSingle(); if (result.error) throw result.error; o = result.data; }
     if (!o) return response({ order: null });
+    // The WhatsApp link is kept only for pages published before payment moved to the site.
     const { data: cfg } = await db.from('checkout_settings').select('whatsapp,whatsapp_message').eq('id', 1).maybeSingle();
     if (body.action === 'contact') await sendMeta(o.id, 'Contact');
     const ids = await orderEventIds(db, o.id);
     const [whole, fraction] = (o.total_cents / 100).toFixed(2).split('.'); const money = whole.replace(/\B(?=(\d{3})+(?!\d))/g, '.') + ',' + fraction + ' MT';
     const text = (cfg?.whatsapp_message ?? 'Encomenda #{pedido}: {produto}, quantidade {quantidade}, total {total}.').replaceAll('{pedido}', o.order_number).replaceAll('{produto}', o.product_name).replaceAll('{entrega}', o.shipping_name).replaceAll('{quantidade}', String(o.quantity)).replaceAll('{total}', money);
-    return response({ order: receipt(o), whatsapp_url: cfg?.whatsapp ? `https://wa.me/${cfg.whatsapp}?text=${encodeURIComponent(text)}` : null, event_id: ids.Contact, events: ids });
+    return response({ order: receipt(o), payment: await paymentInfo(db, o.id), whatsapp_url: cfg?.whatsapp ? `https://wa.me/${cfg.whatsapp}?text=${encodeURIComponent(text)}` : null, event_id: ids.Contact, events: ids });
   } catch { return response({ error: 'Não foi possível concluir. Tente novamente; a encomenda não será duplicada.' }, 500); }
 });

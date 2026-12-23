@@ -29,3 +29,8 @@
 - [ ] Simular indisponibilidade real da Meta: não é possível provocá-la; regras de reenvio cobertas por testes automáticos e a fila enviou um Purchase pendente.
 - [ ] Publicar o site para o Pixel e os novos eventos ficarem activos para os visitantes.
 - [ ] Remover a encomenda antiga «Verificação Técnica CAPI» no painel.
+
+## Pagamento por carteira móvel com comprovativo (23/12/2026)
+- [x] Página «Finalize o seu pagamento» com M-Pesa, e-Mola e mKesh, instruções e envio do comprovativo no site; WhatsApp retirado do checkout.
+- [x] Painel: carteiras editáveis, comprovativo ligado à encomenda, estados e acções (visualizar, confirmar, recusar, solicitar novo).
+- [ ] Texto sobre a identidade do vendedor e a relação com os titulares: o utilizador respondeu «não por enquanto»; campo vazio no painel.

@@ -12,7 +12,7 @@ const EVENTS: [string, string][] = [
   ['ViewContent', 'Quando o conteúdo principal da página carrega'],
   ['InitiateCheckout', 'Ao abrir um checkout válido'],
   ['Lead', 'Quando a encomenda é guardada (aguardando pagamento)'],
-  ['Contact', 'Ao clicar para receber instruções no WhatsApp'],
+  ['Contact', 'Clique de contacto (já não é usado: o pagamento passou para o site)'],
   ['Purchase', 'Só após confirmar o pagamento no painel'],
 ];
 interface Connection { ok: boolean; pixel_name?: string; last_fired_time?: string | null; error?: string }

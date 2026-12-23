@@ -43,6 +43,13 @@
       "when": 1798004650713,
       "tag": "0005_meta_pixel_capi_full_tracking",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1798058609289,
+      "tag": "0006_wallet_payment_proofs",
+      "breakpoints": true
     }
   ]
 }

@@ -8,6 +8,8 @@ const methods = ['M-Pesa', 'e-Mola', 'mKesh', 'Transferência bancária', 'Outro
 const schema = z.discriminatedUnion('action', [
   z.object({ action: z.literal('status'), order_id: z.string().uuid(), status: z.enum(statuses), confirm: z.boolean().default(false) }),
   z.object({ action: z.literal('confirm_payment'), order_id: z.string().uuid(), expected_total: z.number().int().min(0), method: z.enum(methods).optional(), reference: z.string().trim().max(100).optional() }),
+  z.object({ action: z.literal('review_proof'), order_id: z.string().uuid(), decision: z.enum(['reject', 'resubmit']) }),
+  z.object({ action: z.literal('proof_link'), proof_id: z.string().uuid() }),
   z.object({ action: z.literal('retry'), order_id: z.string().uuid(), event_name: z.enum(ORDER_EVENTS) }),
   z.object({ action: z.literal('retry_site'), event_row_id: z.string().uuid() }),
   z.object({ action: z.literal('test_connection') }),
@@ -34,6 +36,22 @@ Deno.serve(async req => {
       const { data: o, error } = await client.rpc('confirm_order_payment', { p_order: b.order_id, p_expected_total: b.expected_total, p_method: b.method ?? null, p_reference: b.reference ?? null });
       if (error) return response({ error: error.message }, 400);
       return response({ ok: true, order: { id: o.id, paid_at: o.paid_at, status: o.status }, meta: await sendMeta(o.id, 'Purchase') });
+    }
+    if (b.action === 'review_proof') {
+      // Refusing a proof or asking for a new one never touches the payment or the Purchase event.
+      const { data: o, error } = await client.rpc('review_payment_proof', { p_order: b.order_id, p_decision: b.decision });
+      if (error) return response({ error: error.message }, 400);
+      return response({ ok: true, order: { id: o.id, status: o.status } });
+    }
+    if (b.action === 'proof_link') {
+      // Proofs live in private storage; an administrator gets a link that expires in five minutes.
+      const db = adminClient();
+      const { data: proof } = await db.from('payment_proofs').select('storage_path,mime_type').eq('id', b.proof_id).maybeSingle();
+      if (!proof) return response({ error: 'Comprovativo não encontrado' }, 404);
+      const files = db.storage.from('payment-proofs');
+      const [view, download] = await Promise.all([files.createSignedUrl(proof.storage_path, 300), files.createSignedUrl(proof.storage_path, 300, { download: true })]);
+      if (!view.data || !download.data) return response({ error: 'Não foi possível abrir o comprovativo' }, 400);
+      return response({ ok: true, view_url: view.data.signedUrl, download_url: download.data.signedUrl, mime_type: proof.mime_type });
     }
     if (b.action === 'retry') return response({ ok: true, meta: await sendMeta(b.order_id, b.event_name) });
     if (b.action === 'retry_site') {

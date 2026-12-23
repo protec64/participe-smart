@@ -23,9 +23,9 @@ function metaMessage(state?: string): string {
 }
 
 /** Manual, explicit payment confirmation. Only this action can create the Purchase event. */
-export function ConfirmPayment({ order, className }: { order: Order; className?: string }) {
+export function ConfirmPayment({ order, className, defaultMethod }: { order: Order; className?: string; defaultMethod?: string }) {
   const [open, setOpen] = useState(false);
-  const [method, setMethod] = useState<string>(UNSET);
+  const [method, setMethod] = useState<string>(defaultMethod ?? UNSET);
   const [reference, setReference] = useState('');
   const [result, setResult] = useState('');
   const qc = useQueryClient();
