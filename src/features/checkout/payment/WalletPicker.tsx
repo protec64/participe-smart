@@ -2,12 +2,15 @@ import { cn } from '@/lib/utils';
 import { money, type PaymentWallet, type WalletId } from '@/features/checkout/types';
 import { CopyButton } from './CopyButton';
 import { amountToType } from './proof';
+import mpesaLogo from '@/assets/wallet-mpesa.webp.asset.json';
+import emolaLogo from '@/assets/wallet-emola.webp.asset.json';
+import mkeshLogo from '@/assets/wallet-mkesh.webp.asset.json';
 
-// Each wallet keeps its own brand colour so customers recognise it at a glance.
-const BRAND: Record<WalletId, { badge: string; mark: string }> = {
-  mpesa: { badge: 'bg-wallet-mpesa text-primary-foreground', mark: 'M' },
-  emola: { badge: 'bg-wallet-emola text-primary-foreground', mark: 'e' },
-  mkesh: { badge: 'bg-wallet-mkesh text-foreground', mark: 'mK' },
+// Each wallet shows its official app icon so customers recognise it at a glance.
+const LOGO: Record<WalletId, string> = {
+  mpesa: mpesaLogo.url,
+  emola: emolaLogo.url,
+  mkesh: mkeshLogo.url,
 };
 
 export interface WalletPickerProps {
@@ -33,9 +36,8 @@ export function WalletPicker({ wallets, selected, totalCents, onSelect }: Wallet
               )}
             >
               <input type="radio" name="wallet" className="sr-only" checked={selected === w.id} onChange={() => onSelect(w.id)} />
-              <span className={cn('w-11 h-11 rounded-full flex items-center justify-center font-bold text-sm', BRAND[w.id].badge)} aria-hidden="true">
-                {BRAND[w.id].mark}
-              </span>
+              {/* Decorative: the wallet name is the visible label right below. */}
+              <img src={LOGO[w.id]} alt="" width={48} height={48} loading="lazy" decoding="async" className="w-12 h-12 rounded-xl object-cover" />
               <span className="text-sm font-semibold">{w.name}</span>
             </label>
           ))}
