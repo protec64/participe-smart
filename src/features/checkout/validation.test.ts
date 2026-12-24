@@ -22,14 +22,14 @@ describe('valores e novas encomendas',()=>{
    expect(shippingAvailable(original,'Sofala',id)).toBe(true);
    expect(shippingAvailable(promotional,'Sofala',id)).toBe(false);
   }
-  expect(money(totalCents(109386,1,0))).toBe('1.093,86 MT');
-  expect(money(totalCents(109386,1,8090))).toBe('1.174,76 MT');
+  expect(money(totalCents(50000,1,0))).toBe('500,00 MT');
+  expect(money(totalCents(50000,1,8090))).toBe('580,90 MT');
  });
- it('soma os portes em MZN ao produto convertido, sem reconverter a entrega',()=>{
-  const unit=storePriceCents(97.90);
-  expect(money(unit)).toBe('1.093,86 MT');
-  expect(money(totalCents(unit,1,10000))).toBe('1.193,86 MT');
-  expect(money(totalCents(unit,1,19700))).toBe('1.290,86 MT');
+ it('converte o novo preço de 500 MT e soma a entrega sem a reconverter',()=>{
+  const unit=storePriceCents(44.75);
+  expect(money(unit)).toBe('500,00 MT');
+  expect(money(totalCents(unit,1,0))).toBe('500,00 MT');
+  expect(money(totalCents(unit,1,8090))).toBe('580,90 MT');
  });
  it('zero e preço positivo são válidos; nulo, negativo e inválido não são',()=>{expect(validPrice(0)).toBe(true);expect(validPrice(150000)).toBe(true);expect(validPrice(null)).toBe(false);expect(validPrice(-1)).toBe(false);expect(validPrice(NaN)).toBe(false);});
  it('aceita preço zero e calcula apenas entrega normal ou expressa',()=>{expect(money(0)).toBe('0,00 MT');expect(money(totalCents(0,1,10000))).toBe('100,00 MT');expect(money(totalCents(0,1,19700))).toBe('197,00 MT');expect(money(totalCents(150000,2,10000))).toBe('3.100,00 MT');});

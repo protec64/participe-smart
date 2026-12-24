@@ -6,6 +6,8 @@ describe('conversão BRL para MT na loja', () => {
     expect(storePriceCents(97.90)).toBe(109386);
     expect(storePriceCents(126.90)).toBe(141789);
     expect(storePriceCents(180)).toBe(201119);
+    expect(storePriceCents(44.75)).toBe(50000);
+    expect(formatStorePrice(44.75)).toBe('500,00 MT');
     expect(storePriceCents(927)).toBe(1035762);
   });
   it('preserva zero sem o transformar num preço pago', () => {
