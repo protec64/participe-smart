@@ -10,7 +10,7 @@ describe('checkout moçambicano',()=>{
  it('formata valor real em meticais',()=>{expect(money(150000)).toBe('1.500,00 MT');});
 });
 describe('valores e novas encomendas',()=>{
- it('produtos 3–5 têm normal grátis e expressa de 80,90 MT, sem mudar os portes dos produtos 1–2',()=>{
+ it('produtos 3–5 têm normal grátis e expressa de 80,90 MT; produtos 1–2 pagam 100 MT ou 197 MT',()=>{
   const base={active:true,nationwide:true,provinces:[]};
   const original={...base,product_legacy_ids:[1,2]};
   const promotional={...base,product_legacy_ids:[3,4,5]};
@@ -28,9 +28,9 @@ describe('valores e novas encomendas',()=>{
  it('soma os portes em MZN ao produto convertido, sem reconverter a entrega',()=>{
   const unit=storePriceCents(97.90);
   expect(money(unit)).toBe('1.093,86 MT');
-  expect(money(totalCents(unit,1,39439))).toBe('1.488,25 MT');
-  expect(money(totalCents(unit,1,56391))).toBe('1.657,77 MT');
+  expect(money(totalCents(unit,1,10000))).toBe('1.193,86 MT');
+  expect(money(totalCents(unit,1,19700))).toBe('1.290,86 MT');
  });
  it('zero e preço positivo são válidos; nulo, negativo e inválido não são',()=>{expect(validPrice(0)).toBe(true);expect(validPrice(150000)).toBe(true);expect(validPrice(null)).toBe(false);expect(validPrice(-1)).toBe(false);expect(validPrice(NaN)).toBe(false);});
- it('aceita preço zero e calcula apenas entrega normal ou expressa',()=>{expect(money(0)).toBe('0,00 MT');expect(money(totalCents(0,1,39439))).toBe('394,39 MT');expect(money(totalCents(0,1,56391))).toBe('563,91 MT');expect(money(totalCents(150000,2,39439))).toBe('3.394,39 MT');});
+ it('aceita preço zero e calcula apenas entrega normal ou expressa',()=>{expect(money(0)).toBe('0,00 MT');expect(money(totalCents(0,1,10000))).toBe('100,00 MT');expect(money(totalCents(0,1,19700))).toBe('197,00 MT');expect(money(totalCents(150000,2,10000))).toBe('3.100,00 MT');});
 });
