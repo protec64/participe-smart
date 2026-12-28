@@ -38,6 +38,5 @@
 - [x] Novo Pixel Meta KAMBA (1836299267662574) + API de Conversões, ligado pelo novo perfil.
 
 ## Códigos nas páginas (28/12/2026)
-- [x] Pixel UTMify e script de UTMs nas páginas de clientes (fora do painel); campos do checkout protegidos.
-- [ ] Deixar só o código que o utilizador vai enviar: aguarda o código.
-- [ ] Evitar eventos em duplicado: o pixel da UTMify também envia ao Pixel Meta KAMBA, tal como o site; aguarda decisão do utilizador.
+- [x] Deixar só o script de UTMs da UTMify nas páginas de clientes (fora do painel); pixel da UTMify retirado, o que evita eventos em duplicado na Meta.
+- [x] Pixel Meta KAMBA mantido (o utilizador não respondeu à pergunta; só retirar se pedir).

@@ -12,11 +12,11 @@ beforeEach(() => {
   canTrack.mockResolvedValue(true);
 });
 
-it('carrega os dois códigos UTMify uma só vez nas páginas de clientes', async () => {
+it('carrega só o script de UTMs, uma única vez, nas páginas de clientes', async () => {
   const { loadUtmify } = await import('./utmify');
   await loadUtmify('/k7f2m9x4q1', 'kampa-pagamentos.online');
   await loadUtmify('/encomenda/6', 'kampa-pagamentos.online');
-  expect(scripts()).toEqual(['https://cdn.utmify.com.br/scripts/pixel/pixel.js', 'https://cdn.utmify.com.br/scripts/utms/latest.js']);
+  expect(scripts()).toEqual(['https://cdn.utmify.com.br/scripts/utms/latest.js']);
 });
 
 it('não carrega no painel nem depois de uma recusa', async () => {

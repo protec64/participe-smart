@@ -1,10 +1,8 @@
-// UTMify scripts supplied by the owner (28/12/2026). The original snippets only hid these two addresses and options.
+// UTMify's UTM script, supplied by the owner (28/12/2026). The original snippet only hid this address and its options.
 import { canTrack } from '@/lib/consent';
 import { isPreviewHost } from './environment';
 import { isTrackedPath } from './tracker';
 
-const PIXEL_ID = '6b329b36c23b28d0588e1f40';
-const PIXEL_URL = 'https://cdn.utmify.com.br/scripts/pixel/pixel.js';
 const UTMS_URL = 'https://cdn.utmify.com.br/scripts/utms/latest.js';
 
 let loaded = false;
@@ -24,7 +22,5 @@ export async function loadUtmify(pathname: string, hostname?: string): Promise<v
   if (loaded || !isTrackedPath(pathname) || isPreviewHost(hostname)) return;
   if (!(await canTrack('advertising')) || loaded) return;
   loaded = true;
-  (window as Window & { pixelId?: string }).pixelId = PIXEL_ID;
-  addScript(PIXEL_URL);
   addScript(UTMS_URL, ['data-utmify-prevent-xcod-sck', 'data-utmify-prevent-subids']);
 }
