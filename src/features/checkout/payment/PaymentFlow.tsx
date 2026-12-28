@@ -35,7 +35,7 @@ export function PaymentFlow({ capability, order, payment }: PaymentFlowProps) {
   return (
     <div className="space-y-6">
       <WalletPicker wallets={payment.wallets} selected={walletId} totalCents={order.total_cents} onSelect={setWalletId} />
-      {wallet && <PaymentInstructions walletName={wallet.name} sellerNotice={payment.seller_notice} />}
+      {wallet && <PaymentInstructions walletId={wallet.id} walletName={wallet.name} sellerNotice={payment.seller_notice} />}
       <ProofUpload ready={!!wallet} pending={send.isPending} error={send.error?.message ?? ''} onSubmit={(file) => send.mutate(file)} onFileChange={() => send.reset()} />
     </div>
   );

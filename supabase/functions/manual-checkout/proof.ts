@@ -1,7 +1,8 @@
 // Payment proofs: a customer's proof never confirms a payment; only an administrator does.
 export const PROOF_BUCKET = 'payment-proofs';
 export const MAX_PROOF_BYTES = 10 * 1024 * 1024;
-export const WALLETS = { mpesa: 'M-Pesa', emola: 'e-Mola', mkesh: 'mKesh' } as const;
+// Formas de pagamento em Angola.
+export const WALLETS = { multicaxia: 'MULTICAIXA Express', transferencia: 'Transferência bancária' } as const;
 export type WalletId = keyof typeof WALLETS;
 export const PROOF_TYPES = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'application/pdf': 'pdf' } as const;
 export type ProofMime = keyof typeof PROOF_TYPES;
@@ -10,7 +11,7 @@ export const PROOF_OPEN = ['awaiting_payment', 'in_service', 'proof_rejected'];
 
 export interface PaymentWallet { id: WalletId; name: string; number: string; holder: string }
 
-/** Only wallets with a number and a holder are offered to the customer. */
+/** Only payment methods with a number/IBAN and a holder are offered to the customer. */
 export function readWallets(raw: unknown): PaymentWallet[] {
   const source = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {};
   const wallets: PaymentWallet[] = [];

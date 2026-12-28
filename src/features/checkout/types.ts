@@ -4,7 +4,7 @@ export type Shipping=Database['public']['Tables']['shipping_methods']['Row'];
 export type Settings=Database['public']['Tables']['checkout_settings']['Row'];
 export type Order=Database['public']['Tables']['orders']['Row'];
 export interface Receipt {id:string;order_number:string;product_id:string;product_name:string;product_image:string;quantity:number;unit_price_cents:number;shipping_cents:number;total_cents:number;shipping_name:string;status:string;is_test:boolean}
-export type WalletId='mpesa'|'emola'|'mkesh';
+export type WalletId='multicaxia'|'transferencia';
 export interface PaymentWallet {id:WalletId;name:string;number:string;holder:string}
 export interface PaymentInfo {wallets:PaymentWallet[];seller_notice:string;store_name:string;proof:{wallet:string;status:string;created_at:string}|null}
 export type PaymentProof=Database['public']['Tables']['payment_proofs']['Row'];
