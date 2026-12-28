@@ -113,7 +113,7 @@ export default function Checkout({ id: fixedId }: { id?: string } = {}) {
             </div>
           </div>
           <section className="md:col-start-1 md:row-start-1 space-y-4">
-            <Steps step={step} />
+            <Steps step={step} requiresAddress={requiresAddress} />
             {!ready && <p role="status" className="bg-card border rounded-xl p-3 text-xs text-muted-foreground">{!product.active ? 'Este produto está desactivado.' : product.price_cents === null ? 'O preço deste produto ainda não foi definido.' : 'O checkout ainda não está disponível.'}</p>}
             <form className="bg-card border rounded-xl p-4 md:p-5" onSubmit={form.handleSubmit(v => create.mutate(v))}>
               <div key={step} className="checkout-step">
