@@ -26,7 +26,7 @@ export function WalletSettings({ value, busy, onSave }: WalletSettingsProps) {
     for (const [id, name] of WALLETS) {
       const number = String(form.get(`${id}_number`) ?? '').replace(/\D/g, '');
       const holder = String(form.get(`${id}_holder`) ?? '').trim();
-      if (!/^8[2-7]\d{7}$/.test(number)) return setProblem(`${name}: indique um número local válido com 9 algarismos.`);
+      if (!/^9[0-9]{8}$/.test(number)) return setProblem(`${name}: indique um número angolano válido com 9 algarismos.`);
       if (holder.length < 3 || holder.length > 100) return setProblem(`${name}: indique o nome completo do titular.`);
       wallets[id] = { number, holder };
     }
