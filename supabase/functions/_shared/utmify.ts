@@ -85,7 +85,7 @@ async function noteFailure(db: Db, order: { id: string; status: string }, error:
  * Envia a encomenda para a UTMify. Silencioso quando a integração está desligada, falta token,
  * é encomenda de teste ou já foi enviada neste estado. Nunca quebra o fluxo da encomenda.
  */
-export async function sendUtmifyOrder(db: Db, orderId: string): Promise<{ ok: boolean; skipped?: boolean; error?: string }> {
+export async function sendUtmifyOrder(db: Db, orderId: string, options?: { force?: boolean }): Promise<{ ok: boolean; skipped?: boolean; error?: string }> {
   const { data: order } = await db.from('orders').select('*').eq('id', orderId).maybeSingle();
   if (!order || order.deleted_at || order.is_test) return { ok: true, skipped: true };
 
@@ -96,7 +96,8 @@ export async function sendUtmifyOrder(db: Db, orderId: string): Promise<{ ok: bo
   const isPaid = PAID.includes(order.status) || Boolean(order.paid_at);
   const status = order.status === 'cancelled' ? 'refused' : isPaid ? 'paid' : 'waiting_payment';
   const sentColumn = status === 'paid' ? 'utmify_paid_at' : status === 'refused' ? 'utmify_refused_at' : 'utmify_created_at';
-  if (order[sentColumn]) return { ok: true, skipped: true };
+  const force = options?.force === true;
+  if (!force && order[sentColumn]) return { ok: true, skipped: true };
 
   const utm = (order.utm ?? {}) as Record<string, unknown>;
   const payload = {

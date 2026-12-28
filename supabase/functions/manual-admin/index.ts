@@ -15,6 +15,7 @@ const schema = z.discriminatedUnion('action', [
   z.object({ action: z.literal('retry_site'), event_row_id: z.string().uuid() }),
   z.object({ action: z.literal('test_connection') }),
   z.object({ action: z.literal('utmify_test') }),
+  z.object({ action: z.literal('utmify_resend_last') }),
   z.object({ action: z.literal('process_queue') }),
 ]);
 
@@ -66,6 +67,23 @@ Deno.serve(async req => {
     }
     if (b.action === 'test_connection') return response({ ok: true, connection: await testMetaConnection() });
     if (b.action === 'utmify_test') return response({ ok: true, utmify: await sendUtmifyTestOrder(adminClient()) });
+    if (b.action === 'utmify_resend_last') {
+      // Reenvio forçado da última encomenda paga (ignora o marcador para não duplicar em envios automáticos).
+      const db = adminClient();
+      const { data: last, error } = await db
+        .from('orders')
+        .select('id,order_number,paid_at')
+        .not('paid_at', 'is', null)
+        .is('deleted_at', null)
+        .eq('is_test', false)
+        .order('paid_at', { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      if (error) return response({ error: error.message }, 400);
+      if (!last) return response({ error: 'Não encontrei nenhuma encomenda paga para reenviar.' }, 400);
+      const utmify = await sendUtmifyOrder(db, last.id, { force: true });
+      return response({ ok: true, utmify, order: { id: last.id, order_number: last.order_number, paid_at: last.paid_at } });
+    }
     return response({ ok: true, queue: await processDueMetaEvents(25) });
   } catch { return response({ error: 'Não foi possível concluir a operação' }, 500); }
 });
