@@ -1,13 +1,42 @@
 import type { adminClient } from './manual.ts';
+import { market } from './meta.ts';
 
 const ENDPOINT = 'https://api.utmify.com.br/api-credentials/orders';
 const PAID = ['paid', 'preparing', 'shipped', 'delivered'];
-const PLATFORM = 'Kamba Card';
+const PLATFORM = 'KambaCard';
+const TRACKING_KEYS = ['src', 'sck', 'utm_source', 'utm_campaign', 'utm_medium', 'utm_content', 'utm_term'] as const;
 
 type Db = ReturnType<typeof adminClient>;
+export type UtmifyTrackingParameters = Record<(typeof TRACKING_KEYS)[number], string | null>;
 
 function text(value: unknown) {
   return typeof value === 'string' && value.trim() ? value.trim() : null;
+}
+
+/** Extrai os 7 parâmetros oficiais (secção 2.5), usando landing_url como reserva. */
+export function buildTrackingParameters(utm: Record<string, unknown>): UtmifyTrackingParameters {
+  let urlParams: URLSearchParams | null = null;
+  const landing = text(utm.landing_url);
+  if (landing) {
+    try {
+      urlParams = new URL(landing).searchParams;
+    } catch {
+      urlParams = null;
+    }
+  }
+  const out = {} as UtmifyTrackingParameters;
+  for (const key of TRACKING_KEYS) {
+    out[key] = text(utm[key]) ?? text(urlParams?.get(key));
+  }
+  return out;
+}
+
+function customerEmail(order: { email?: unknown; phone?: unknown; order_number?: unknown }): string {
+  const direct = text(order.email);
+  if (direct && direct.includes('@')) return direct;
+  const digits = String(order.phone ?? '').replace(/\D+/g, '');
+  const tag = digits || String(order.order_number ?? 'cliente').toLowerCase().replace(/[^a-z0-9]/g, '') || 'cliente';
+  return `cliente+${tag}@kambacard.co`;
 }
 
 /** UTMify espera "YYYY-MM-DD HH:MM:SS" (não ISO 8601 com T e Z). */
@@ -28,7 +57,7 @@ async function credentials(db: Db): Promise<string | null> {
     .maybeSingle();
   if (!cfg) return null;
   const settings = cfg as unknown as { utmify_enabled?: boolean; utmify_api_token?: string };
-  const token = text(settings.utmify_api_token);
+  const token = text(Deno.env.get('UTMIFY_API_TOKEN')) ?? text(settings.utmify_api_token);
   if (settings.utmify_enabled !== true || !token) return null;
   return token;
 }
@@ -100,44 +129,40 @@ export async function sendUtmifyOrder(db: Db, orderId: string, options?: { force
   if (!force && order[sentColumn]) return { ok: true, skipped: true };
 
   const utm = (order.utm ?? {}) as Record<string, unknown>;
+  const phone = String(order.phone ?? '').replace(/\D+/g, '') || null;
+  const ip = text(order.client_ip);
+  const country = market(order.province).country.toUpperCase();
   const payload = {
     orderId: order.id,
     platform: PLATFORM,
-    paymentMethod: 'pix',
+    paymentMethod: order.total_cents === 0 ? 'free_price' : 'pix',
     status,
     createdAt: utmifyDate(order.created_at),
     approvedDate: status === 'paid' ? utmifyDate(order.paid_at ?? order.updated_at) : null,
     refundedAt: null,
     customer: {
-      name: order.customer_name,
-      email: text(order.email),
-      phone: String(order.phone ?? '').replace(/\D+/g, ''),
+      name: text(order.customer_name) ?? 'Cliente',
+      email: customerEmail(order),
+      phone,
       document: null,
+      country,
+      ...(ip ? { ip } : {}),
     },
-    product: {
-      id: String(order.product_id ?? ''),
-      name: order.product_name,
-      quantity: order.quantity,
-      priceInCents: order.unit_price_cents,
-    },
-    trackingParameters: {
-      src: null,
-      sck: null,
-      utm_source: text(utm.utm_source),
-      utm_medium: text(utm.utm_medium),
-      utm_campaign: text(utm.utm_campaign),
-      utm_content: text(utm.utm_content),
-      utm_term: text(utm.utm_term),
-      utm_id: text(utm.utm_id),
-      utm_id_ext: null,
-      gclid: null,
-      fbclid: text(order.fbclid),
-    },
+    products: [
+      {
+        id: String(order.product_id ?? ''),
+        name: order.product_name,
+        planId: null,
+        planName: null,
+        quantity: order.quantity,
+        priceInCents: order.unit_price_cents,
+      },
+    ],
+    trackingParameters: buildTrackingParameters(utm),
     commission: {
       totalPriceInCents: order.total_cents,
       gatewayFeeInCents: 0,
       userCommissionInCents: order.total_cents,
-      fixedFee: 0,
     },
     isTest: false,
   };
@@ -157,7 +182,7 @@ export async function sendUtmifyOrder(db: Db, orderId: string, options?: { force
  * Envia uma venda fictícia já aprovada para a UTMify. Serve para testar a integração sem
  * criar encomenda real. Nada é escrito na tabela de encomendas.
  */
-export async function sendUtmifyTestOrder(db: Db): Promise<{ ok: boolean; error?: string }> {
+export async function sendUtmifyTestOrder(db: Db, options?: { dryRun?: boolean }): Promise<{ ok: boolean; error?: string }> {
   const token = await credentials(db);
   if (!token) {
     return { ok: false, error: 'Active o envio para a UTMify e guarde o token da API antes de enviar a venda de teste.' };
@@ -176,33 +201,33 @@ export async function sendUtmifyTestOrder(db: Db): Promise<{ ok: boolean; error?
       email: 'teste@kambacard.co',
       phone: '244900000000',
       document: null,
+      country: 'AO',
     },
-    product: {
-      id: 'teste',
-      name: 'Venda de teste · Kamba Card',
-      quantity: 1,
-      priceInCents: 10000,
-    },
+    products: [
+      {
+        id: 'teste',
+        name: 'Venda de teste · Kamba Card',
+        planId: null,
+        planName: null,
+        quantity: 1,
+        priceInCents: 10000,
+      },
+    ],
     trackingParameters: {
       src: null,
       sck: null,
       utm_source: 'teste',
-      utm_medium: null,
       utm_campaign: 'teste-webhook',
+      utm_medium: null,
       utm_content: null,
       utm_term: null,
-      utm_id: null,
-      utm_id_ext: null,
-      gclid: null,
-      fbclid: null,
     },
     commission: {
       totalPriceInCents: 10000,
       gatewayFeeInCents: 0,
       userCommissionInCents: 10000,
-      fixedFee: 0,
     },
-    isTest: false,
+    isTest: options?.dryRun === true,
   };
 
   const res = await post(token, payload);

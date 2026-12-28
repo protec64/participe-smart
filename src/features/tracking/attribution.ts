@@ -1,7 +1,7 @@
 // First-touch advertising attribution, kept on the device only while advertising measurement is permitted.
 // It holds campaign identifiers, never the customer's name, contact or address.
 const KEY = 'mz-attribution';
-const PARAMS = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term', 'utm_id', 'campaign_id', 'adset_id', 'ad_id'] as const;
+const PARAMS = ['src', 'sck', 'utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term', 'utm_id', 'campaign_id', 'adset_id', 'ad_id'] as const;
 
 export type Attribution = Partial<Record<(typeof PARAMS)[number] | 'fbclid' | 'fbc' | 'landing_url' | 'referrer' | 'first_seen' | 'session_id', string>>;
 
@@ -26,10 +26,13 @@ export function captureAttribution(): Attribution {
   const current = stored();
   const fbclid = params.get('fbclid') ?? undefined;
   const fresh = !current.first_seen || (!!fbclid && fbclid !== current.fbclid);
-  if (!fresh) return current;
+  const hasUrlParams = PARAMS.some((name) => Boolean(params.get(name)));
+  if (!fresh && !hasUrlParams) return current;
   const now = Date.now();
-  const next: Attribution = { landing_url: clip(window.location.href), first_seen: new Date(now).toISOString(), session_id: crypto.randomUUID() };
-  if (document.referrer) next.referrer = clip(document.referrer);
+  const next: Attribution = fresh
+    ? { landing_url: clip(window.location.href), first_seen: new Date(now).toISOString(), session_id: crypto.randomUUID() }
+    : { ...current, landing_url: clip(window.location.href) };
+  if (fresh && document.referrer) next.referrer = clip(document.referrer);
   for (const name of PARAMS) {
     const value = params.get(name);
     if (value) next[name] = clip(value);

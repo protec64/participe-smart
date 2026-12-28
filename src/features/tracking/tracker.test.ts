@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 vi.mock('@/integrations/supabase/client', () => ({ supabase: {} }));
 import { describePage, isTrackedPath } from './tracker';
 import { isPreviewHost } from './environment';
+import { captureAttribution, clearAttribution, readAttribution } from './attribution';
 
 describe('páginas medidas', () => {
   it('exclui o painel e o início de sessão do rastreio comercial', () => {
@@ -29,5 +30,22 @@ describe('ambientes de teste', () => {
   });
   it('trata o site publicado e domínios próprios como públicos', () => {
     for (const host of ['participe-smart.lovable.app', 'www.minhaloja.co.mz']) expect(isPreviewHost(host)).toBe(false);
+  });
+});
+
+describe('parâmetros de rastreio UTMify (2.5)', () => {
+  it('captura src, sck e os parâmetros utm_* da URL do checkout', () => {
+    clearAttribution();
+    window.history.replaceState({}, '', '/k7f2m9x4q1?src=origem1&sck=chave1&utm_source=FB&utm_campaign=CAMP_1&utm_medium=ABO&utm_content=VID_1&utm_term=Reels');
+    captureAttribution();
+    const saved = readAttribution();
+    expect(saved.src).toBe('origem1');
+    expect(saved.sck).toBe('chave1');
+    expect(saved.utm_source).toBe('FB');
+    expect(saved.utm_campaign).toBe('CAMP_1');
+    expect(saved.utm_medium).toBe('ABO');
+    expect(saved.utm_content).toBe('VID_1');
+    expect(saved.utm_term).toBe('Reels');
+    clearAttribution();
   });
 });

@@ -18,10 +18,9 @@ function Form({ value }: { value: Row }) {
 
   const save = useMutation({
     mutationFn: async () => {
-      if (enabled && !token.trim()) throw new Error('Indique o token da API da UTMify para activar o envio.');
       const patch: Record<string, unknown> = {
         utmify_enabled: enabled,
-        utmify_api_token: token.trim(),
+        ...(token.trim() ? { utmify_api_token: token.trim() } : {}),
         updated_at: new Date().toISOString(),
       };
       const { error } = await supabase.from('checkout_settings').update(patch as never).eq('id', 1);
@@ -57,14 +56,14 @@ function Form({ value }: { value: Row }) {
   return (
     <form className="bg-card border rounded-xl p-6 space-y-5" onSubmit={(e) => { e.preventDefault(); save.mutate(); }}>
       <p role="status" className="text-sm font-medium border rounded-lg px-3 py-2.5">
-        {enabled && token.trim() ? '🟢 Envio para a UTMify activo' : '⚪ Envio para a UTMify desligado'}
+        {enabled ? '🟢 Envio para a UTMify activo (token guardado de forma segura no servidor)' : '⚪ Envio para a UTMify desligado'}
       </p>
       <label className="flex items-center justify-between gap-4 text-sm border rounded-lg px-3 py-2.5">
         <span>Enviar encomendas para a UTMify<span className="block text-xs text-muted-foreground">Aguarda pagamento, pago e recusado</span></span>
         <Switch checked={enabled} onCheckedChange={setEnabled} aria-label="Enviar encomendas para a UTMify" />
       </label>
-      <label className="block text-sm">Token da API UTMify
-        <Input className="bg-card mt-2" value={token} maxLength={500} autoComplete="off" placeholder="x-api-token" onChange={(e) => setToken(e.target.value.trim())} />
+      <label className="block text-sm">Substituir token da API UTMify (opcional)
+        <Input className="bg-card mt-2" value={token} maxLength={500} autoComplete="off" placeholder="Guardado de forma segura no servidor" onChange={(e) => setToken(e.target.value.trim())} />
       </label>
       {problem && <p role="alert" className="text-sm text-destructive">{problem}</p>}
       {save.isSuccess && !problem && <p role="status" className="text-sm">Configurações guardadas.</p>}

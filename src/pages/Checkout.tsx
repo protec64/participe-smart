@@ -14,7 +14,7 @@ import { capability, invoke, visitor } from '@/features/checkout/api';
 import { validPrice, type ReceiptResponse } from '@/features/checkout/types';
 import { onConsentChange } from '@/lib/consent';
 import { currentPermission, trackCheckoutStart } from '@/features/tracking/tracker';
-import { readAttribution, metaIdentifiers } from '@/features/tracking/attribution';
+import { captureAttribution, readAttribution, metaIdentifiers } from '@/features/tracking/attribution';
 import { cn } from '@/lib/utils';
 import { OrderLoading } from '@/features/checkout/OrderLoading';
 
@@ -79,6 +79,7 @@ export default function Checkout({ id: fixedId }: { id?: string } = {}) {
       const utm: Record<string, string> = {};
       let ids: ReturnType<typeof metaIdentifiers> = {};
       if (permission.advertising) {
+        captureAttribution();
         const { fbclid: _fbclid, fbc: _fbc, ...rest } = readAttribution();
         Object.assign(utm, rest, { visitor_id: visitor() });
         ids = metaIdentifiers();
