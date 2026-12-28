@@ -4,6 +4,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
+import { invoke } from '@/features/checkout/api';
 
 interface Row { utmify_enabled: boolean; utmify_api_token: string; updated_at: string }
 
@@ -12,6 +13,7 @@ function Form({ value }: { value: Row }) {
   const [enabled, setEnabled] = useState(value.utmify_enabled);
   const [token, setToken] = useState(value.utmify_api_token);
   const [problem, setProblem] = useState('');
+  const [testResult, setTestResult] = useState('');
 
   const save = useMutation({
     mutationFn: async () => {
@@ -29,6 +31,17 @@ function Form({ value }: { value: Row }) {
     onSuccess: () => qc.invalidateQueries({ queryKey: ['admin-utmify'] }),
   });
 
+  const testOrder = useMutation({
+    mutationFn: async () => {
+      const r = await invoke<{ utmify?: { ok: boolean; error?: string } }>('manual-admin', { action: 'utmify_test' });
+      if (!r.utmify || !r.utmify.ok) throw new Error(r.utmify?.error ?? 'Não foi possível enviar a venda de teste.');
+      return r.utmify;
+    },
+    onMutate: () => setTestResult(''),
+    onSuccess: () => setTestResult('🟢 Venda de teste aprovada enviada para a UTMify.'),
+    onError: (e: Error) => setTestResult(`🔴 ${e.message}`),
+  });
+
   return (
     <form className="bg-card border rounded-xl p-6 space-y-5" onSubmit={(e) => { e.preventDefault(); save.mutate(); }}>
       <p role="status" className="text-sm font-medium border rounded-lg px-3 py-2.5">
@@ -43,8 +56,14 @@ function Form({ value }: { value: Row }) {
       </label>
       {problem && <p role="alert" className="text-sm text-destructive">{problem}</p>}
       {save.isSuccess && !problem && <p role="status" className="text-sm">Configurações guardadas.</p>}
-      <Button disabled={save.isPending}>Guardar UTMify</Button>
-      <p className="text-xs text-muted-foreground">O token é copiado da UTMify (Integrações → Webhook / API) e fica guardado nas configurações da loja. As encomendas de teste não são enviadas.</p>
+      <div className="flex flex-wrap gap-3">
+        <Button disabled={save.isPending}>Guardar UTMify</Button>
+        <Button type="button" variant="outline" disabled={testOrder.isPending} onClick={() => testOrder.mutate()}>
+          {testOrder.isPending ? 'A enviar…' : 'Enviar venda de teste aprovada'}
+        </Button>
+      </div>
+      {testResult && <p role="status" className="text-sm">{testResult}</p>}
+      <p className="text-xs text-muted-foreground">O token é copiado da UTMify (Integrações → Webhook / API) e fica guardado nas configurações da loja. As encomendas de teste não são enviadas. A venda de teste aprovada é fictícia: aparece na UTMify mas não cria encomenda nem soma na receita desta loja. Guarde o token antes de a enviar.</p>
     </form>
   );
 }

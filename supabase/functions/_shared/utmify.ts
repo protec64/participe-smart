@@ -2,11 +2,39 @@ import type { adminClient } from './manual.ts';
 
 const ENDPOINT = 'https://api.utmify.com.br/api-credentials/orders';
 const PAID = ['paid', 'preparing', 'shipped', 'delivered'];
+const PLATFORM = 'Kamba Card';
 
 type Db = ReturnType<typeof adminClient>;
 
 function text(value: unknown) {
   return typeof value === 'string' && value.trim() ? value.trim() : null;
+}
+
+/** Token of the UTMify API, or null when the integration is off or there is no token saved. */
+async function credentials(db: Db): Promise<string | null> {
+  const { data: cfg } = await db
+    .from('checkout_settings')
+    .select('utmify_enabled,utmify_api_token')
+    .eq('id', 1)
+    .maybeSingle();
+  if (!cfg) return null;
+  const settings = cfg as unknown as { utmify_enabled?: boolean; utmify_api_token?: string };
+  const token = text(settings.utmify_api_token);
+  if (settings.utmify_enabled !== true || !token) return null;
+  return token;
+}
+
+async function post(token: string, payload: unknown): Promise<{ ok: boolean; code: number }> {
+  try {
+    const res = await fetch(ENDPOINT, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-api-token': token },
+      body: JSON.stringify(payload),
+    });
+    return { ok: res.ok, code: res.status };
+  } catch {
+    return { ok: false, code: 0 };
+  }
 }
 
 /**
@@ -17,15 +45,8 @@ export async function sendUtmifyOrder(db: Db, orderId: string): Promise<void> {
   const { data: order } = await db.from('orders').select('*').eq('id', orderId).maybeSingle();
   if (!order || order.deleted_at || order.is_test) return;
 
-  const { data: cfg } = await db
-    .from('checkout_settings')
-    .select('utmify_enabled,utmify_api_token')
-    .eq('id', 1)
-    .maybeSingle();
-  if (!cfg) return;
-  const settings = cfg as unknown as { utmify_enabled?: boolean; utmify_api_token?: string };
-  const token = text(settings.utmify_api_token);
-  if (settings.utmify_enabled !== true || !token) return;
+  const token = await credentials(db);
+  if (!token) return;
 
   const status = PAID.includes(order.status) ? 'paid' : order.status === 'cancelled' ? 'refused' : 'waiting_payment';
   const sentColumn = status === 'paid' ? 'utmify_paid_at' : status === 'refused' ? 'utmify_refused_at' : 'utmify_created_at';
@@ -34,7 +55,7 @@ export async function sendUtmifyOrder(db: Db, orderId: string): Promise<void> {
   const utm = (order.utm ?? {}) as Record<string, unknown>;
   const payload = {
     orderId: order.id,
-    platform: 'Kamba Card',
+    platform: PLATFORM,
     paymentMethod: 'pix',
     status,
     createdAt: order.created_at,
@@ -74,15 +95,71 @@ export async function sendUtmifyOrder(db: Db, orderId: string): Promise<void> {
     isTest: false,
   };
 
-  try {
-    const res = await fetch(ENDPOINT, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'x-api-token': token },
-      body: JSON.stringify(payload),
-    });
-    if (!res.ok) return;
-    await db.from('orders').update({ [sentColumn]: new Date().toISOString() }).eq('id', order.id);
-  } catch {
-    // A falha de envio para a UTMify nunca afecta a encomenda.
+  const res = await post(token, payload);
+  if (!res.ok) return;
+  await db.from('orders').update({ [sentColumn]: new Date().toISOString() }).eq('id', order.id);
+}
+
+/**
+ * Sends a fictional, already approved sale to UTMify. Used by the admin panel to check the
+ * integration without creating a real order. Nothing is written to the orders table.
+ */
+export async function sendUtmifyTestOrder(db: Db): Promise<{ ok: boolean; error?: string }> {
+  const token = await credentials(db);
+  if (!token) {
+    return { ok: false, error: 'Active o envio para a UTMify e guarde o token da API antes de enviar a venda de teste.' };
   }
+  const now = new Date();
+  const payload = {
+    orderId: `teste-${now.getTime()}`,
+    platform: PLATFORM,
+    paymentMethod: 'pix',
+    status: 'paid',
+    createdAt: now.toISOString(),
+    approvedDate: now.toISOString(),
+    refundedAt: null,
+    customer: {
+      name: 'Cliente de teste',
+      email: 'teste@kambacard.co',
+      phone: '244900000000',
+      document: null,
+    },
+    product: {
+      id: 'teste',
+      name: 'Venda de teste · Kamba Card',
+      quantity: 1,
+      priceInCents: 10000,
+    },
+    trackingParameters: {
+      src: null,
+      sck: null,
+      utm_source: 'teste',
+      utm_medium: null,
+      utm_campaign: 'teste-webhook',
+      utm_content: null,
+      utm_term: null,
+      utm_id: null,
+      utm_id_ext: null,
+      gclid: null,
+      fbclid: null,
+    },
+    commission: {
+      totalPriceInCents: 10000,
+      gatewayFeeInCents: 0,
+      userCommissionInCents: 10000,
+      fixedFee: 0,
+    },
+    isTest: false,
+  };
+
+  const res = await post(token, payload);
+  if (!res.ok) {
+    return {
+      ok: false,
+      error: res.code
+        ? `A UTMify recusou a venda de teste (código ${res.code}). Confirme o token da API.`
+        : 'Não foi possível contactar a UTMify. Tente novamente.',
+    };
+  }
+  return { ok: true };
 }

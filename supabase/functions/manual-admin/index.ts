@@ -2,6 +2,7 @@ import { createClient } from 'npm:@supabase/supabase-js@2';
 import { z } from 'npm:zod@3';
 import { adminClient, corsHeaders, response } from '../_shared/manual.ts';
 import { ORDER_EVENTS, sendMeta, sendSiteEvents, processDueMetaEvents, testMetaConnection } from '../_shared/meta.ts';
+import { sendUtmifyTestOrder } from '../_shared/utmify.ts';
 
 const statuses = ['awaiting_payment', 'in_service', 'paid', 'preparing', 'shipped', 'delivered', 'cancelled'] as const;
 const methods = ['M-Pesa', 'e-Mola', 'mKesh', 'Transferência bancária', 'Outro'] as const;
@@ -13,6 +14,7 @@ const schema = z.discriminatedUnion('action', [
   z.object({ action: z.literal('retry'), order_id: z.string().uuid(), event_name: z.enum(ORDER_EVENTS) }),
   z.object({ action: z.literal('retry_site'), event_row_id: z.string().uuid() }),
   z.object({ action: z.literal('test_connection') }),
+  z.object({ action: z.literal('utmify_test') }),
   z.object({ action: z.literal('process_queue') }),
 ]);
 
@@ -60,6 +62,7 @@ Deno.serve(async req => {
       return response({ ok: true, meta: await sendSiteEvents([row.id]) });
     }
     if (b.action === 'test_connection') return response({ ok: true, connection: await testMetaConnection() });
+    if (b.action === 'utmify_test') return response({ ok: true, utmify: await sendUtmifyTestOrder(adminClient()) });
     return response({ ok: true, queue: await processDueMetaEvents(25) });
   } catch { return response({ error: 'Não foi possível concluir a operação' }, 500); }
 });
