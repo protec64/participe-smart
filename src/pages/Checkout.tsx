@@ -30,7 +30,7 @@ export default function Checkout({ id: fixedId }: { id?: string } = {}) {
   const cap = capability(id);
   const form = useForm<CheckoutFields>({ resolver: zodResolver(formSchema), mode: 'onChange', defaultValues: { customer_name: '', phone: '', email: '', city: '', neighbourhood: '', street: '', house_number: '', reference_point: '', notes: '', quantity: 1, shipping_id: '', website: '' } });
   const query = useQuery({ queryKey: ['checkout-config', id], queryFn: async () => { const [p, s, c] = await Promise.all([supabase.from('checkout_products').select('*').eq('legacy_id', Number(id)).maybeSingle(), supabase.from('shipping_methods').select('*').eq('active', true).is('deleted_at', null), supabase.from('checkout_settings').select('*').eq('id', 1).maybeSingle()]); if (p.error || s.error || c.error) throw new Error('Não foi possível carregar o checkout'); if (!p.data || !c.data) throw new Error('Produto não encontrado'); return { product: p.data, shipping: s.data ?? [], settings: c.data }; } });
-  // Sem morada: os campos de endereco ficam preenchidos com valores neutros e o passo 2 e saltado.
+  // Sem morada: os campos de endereco ficam preenchidos com valores neutros, o passo 2 e saltado e o frete e zero.
   const requiresAddress = (query.data?.product as unknown as { requires_address?: boolean } | undefined)?.requires_address !== false;
 
   useEffect(() => {
@@ -39,6 +39,9 @@ export default function Checkout({ id: fixedId }: { id?: string } = {}) {
     form.setValue('city', NO_ADDRESS.city);
     form.setValue('neighbourhood', NO_ADDRESS.neighbourhood);
     form.setValue('reference_point', NO_ADDRESS.reference_point);
+    // Produtos sem entrega fisica usam o metodo de entrega sem custo (frete zero), escolhido automaticamente.
+    const free = query.data.shipping.find(s => s.price_cents === 0 && shippingAvailable(s, NO_ADDRESS.province, query.data!.product.legacy_id));
+    if (free && form.getValues('shipping_id') !== free.id) form.setValue('shipping_id', free.id, { shouldValidate: true });
   }, [query.data, requiresAddress, form]);
 
   useEffect(() => {
@@ -106,7 +109,7 @@ export default function Checkout({ id: fixedId }: { id?: string } = {}) {
           <div className="md:col-start-2 md:row-start-1 space-y-4">
             <ProductSummary product={product} quantity={form.watch('quantity')} />
             <div className="hidden md:block bg-card border rounded-xl p-5">
-              <FinancialSummary product={product} quantity={form.watch('quantity')} shipping={selected} />
+              <FinancialSummary product={product} quantity={form.watch('quantity')} shipping={selected} hideShipping={!requiresAddress} />
             </div>
           </div>
           <section className="md:col-start-1 md:row-start-1 space-y-4">
@@ -114,19 +117,19 @@ export default function Checkout({ id: fixedId }: { id?: string } = {}) {
             {!ready && <p role="status" className="bg-card border rounded-xl p-3 text-xs text-muted-foreground">{!product.active ? 'Este produto está desactivado.' : product.price_cents === null ? 'O preço deste produto ainda não foi definido.' : 'O checkout ainda não está disponível.'}</p>}
             <form className="bg-card border rounded-xl p-4 md:p-5" onSubmit={form.handleSubmit(v => create.mutate(v))}>
               <div key={step} className="checkout-step">
-                <h2 className="text-base font-semibold mb-4">{step === 1 ? 'Dados pessoais' : step === 2 ? 'Morada de entrega' : 'Escolha o método de entrega'}</h2>
+                <h2 className="text-base font-semibold mb-4">{step === 1 ? 'Dados pessoais' : step === 2 ? 'Morada de entrega' : requiresAddress ? 'Escolha o método de entrega' : 'Confirmar encomenda'}</h2>
                 {step < 3 ? <Fields form={form} step={step} /> : (
                   <div className="space-y-4">
-                    <DeliveryOptions methods={available} selected={form.watch('shipping_id')} onChange={v => form.setValue('shipping_id', v, { shouldValidate: true })} />
-                    <div className="border-t pt-4">
-                      <FinancialSummary product={product} quantity={form.watch('quantity')} shipping={selected} />
+                    {requiresAddress && <DeliveryOptions methods={available} selected={form.watch('shipping_id')} onChange={v => form.setValue('shipping_id', v, { shouldValidate: true })} />}
+                    <div className={cn(requiresAddress && 'border-t pt-4')}>
+                      <FinancialSummary product={product} quantity={form.watch('quantity')} shipping={selected} hideShipping={!requiresAddress} />
                     </div>
                     <p className="text-xs text-muted-foreground">As instruções de pagamento serão disponibilizadas após o registo da encomenda.</p>
                   </div>
                 )}
                 <input className="hidden" tabIndex={-1} autoComplete="off" aria-hidden="true" {...form.register('website')} />
                 {error && <p role="alert" className="text-destructive text-xs mt-3">{error}</p>}
-                <Button type={step === 3 ? 'submit' : 'button'} onClick={step < 3 ? next : undefined} disabled={create.isPending || !consentReady || (step === 3 && (!ready || !selected))} className="w-full h-[52px] rounded-xl font-semibold mt-5">{step === 3 ? 'Finalizar encomenda' : 'Continuar'}<ArrowRight className="w-4 h-4" /></Button>
+                <Button type={step === 3 ? 'submit' : 'button'} onClick={step < 3 ? next : undefined} disabled={create.isPending || !consentReady || (step === 3 && (!ready || (requiresAddress && !selected)))} className="w-full h-[52px] rounded-xl font-semibold mt-5">{step === 3 ? 'Finalizar encomenda' : 'Continuar'}<ArrowRight className="w-4 h-4" /></Button>
                 {step > 1 && <button type="button" className="text-xs text-muted-foreground flex gap-1.5 mx-auto mt-3 items-center" onClick={() => setStep(!requiresAddress && step === 3 ? 1 : step - 1)}><ArrowLeft className="w-3 h-3" />Voltar</button>}
               </div>
             </form>
