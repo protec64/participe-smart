@@ -5,6 +5,18 @@ const ENDPOINT = 'https://api.utmify.com.br/api-credentials/orders';
 const PAID = ['paid', 'preparing', 'shipped', 'delivered'];
 const PLATFORM = 'KambaCard';
 const TRACKING_KEYS = ['src', 'sck', 'utm_source', 'utm_campaign', 'utm_medium', 'utm_content', 'utm_term'] as const;
+// Cotação de 28/12/2026 (open.er-api.com): conversão dos pedidos para Real brasileiro (BRL) na UTMify.
+export const UTMIFY_RATES_TO_BRL = {
+  AOA: 0.006089,
+  MZN: 0.088279,
+} as const;
+
+/** Converte centavos na moeda da encomenda (AOA ou MZN) para centavos de Real (BRL). */
+export function toBrlCents(cents: number, currency: 'AOA' | 'MZN'): number {
+  if (!Number.isFinite(cents) || cents <= 0) return 0;
+  const converted = Math.round(cents * UTMIFY_RATES_TO_BRL[currency]);
+  return Math.max(1, converted);
+}
 
 type Db = ReturnType<typeof adminClient>;
 export type UtmifyTrackingParameters = Record<(typeof TRACKING_KEYS)[number], string | null>;
@@ -131,11 +143,14 @@ export async function sendUtmifyOrder(db: Db, orderId: string, options?: { force
   const utm = (order.utm ?? {}) as Record<string, unknown>;
   const phone = String(order.phone ?? '').replace(/\D+/g, '') || null;
   const ip = text(order.client_ip);
-  const country = market(order.province).country.toUpperCase();
+  const orderMarket = market(order.province);
+  const country = orderMarket.country.toUpperCase();
+  const unitBrlCents = toBrlCents(order.unit_price_cents, orderMarket.currency);
+  const totalBrlCents = toBrlCents(order.total_cents, orderMarket.currency);
   const payload = {
     orderId: order.id,
     platform: PLATFORM,
-    paymentMethod: order.total_cents === 0 ? 'free_price' : 'pix',
+    paymentMethod: totalBrlCents === 0 ? 'free_price' : 'pix',
     status,
     createdAt: utmifyDate(order.created_at),
     approvedDate: status === 'paid' ? utmifyDate(order.paid_at ?? order.updated_at) : null,
@@ -155,14 +170,15 @@ export async function sendUtmifyOrder(db: Db, orderId: string, options?: { force
         planId: null,
         planName: null,
         quantity: order.quantity,
-        priceInCents: order.unit_price_cents,
+        priceInCents: unitBrlCents,
       },
     ],
     trackingParameters: buildTrackingParameters(utm),
     commission: {
-      totalPriceInCents: order.total_cents,
+      totalPriceInCents: totalBrlCents,
       gatewayFeeInCents: 0,
-      userCommissionInCents: order.total_cents,
+      userCommissionInCents: totalBrlCents,
+      currency: 'BRL',
     },
     isTest: false,
   };
@@ -226,6 +242,7 @@ export async function sendUtmifyTestOrder(db: Db, options?: { dryRun?: boolean }
       totalPriceInCents: 10000,
       gatewayFeeInCents: 0,
       userCommissionInCents: 10000,
+      currency: 'BRL',
     },
     isTest: options?.dryRun === true,
   };
