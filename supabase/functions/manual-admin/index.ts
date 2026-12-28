@@ -5,7 +5,7 @@ import { ORDER_EVENTS, sendMeta, sendSiteEvents, processDueMetaEvents, testMetaC
 import { sendUtmifyTestOrder } from '../_shared/utmify.ts';
 
 const statuses = ['awaiting_payment', 'in_service', 'paid', 'preparing', 'shipped', 'delivered', 'cancelled'] as const;
-const methods = ['M-Pesa', 'e-Mola', 'mKesh', 'Transferência bancária', 'Outro'] as const;
+const methods = ['M-Pesa', 'e-Mola', 'mKesh', 'MULTICAIXA Express', 'Transferência bancária', 'Outro'] as const;
 const schema = z.discriminatedUnion('action', [
   z.object({ action: z.literal('status'), order_id: z.string().uuid(), status: z.enum(statuses), confirm: z.boolean().default(false) }),
   z.object({ action: z.literal('confirm_payment'), order_id: z.string().uuid(), expected_total: z.number().int().min(0), method: z.enum(methods).optional(), reference: z.string().trim().max(100).optional() }),

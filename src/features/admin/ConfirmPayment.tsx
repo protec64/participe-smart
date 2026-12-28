@@ -8,7 +8,7 @@ import { invoke } from '@/features/checkout/api';
 import { money, provinces, type Order } from '@/features/checkout/types';
 import { Choice } from './Controls';
 
-export const PAYMENT_METHODS = ['M-Pesa', 'e-Mola', 'mKesh', 'Transferência bancária', 'Outro'] as const;
+export const PAYMENT_METHODS = ['M-Pesa', 'e-Mola', 'mKesh', 'MULTICAIXA Express', 'Transferência bancária', 'Outro'] as const;
 const UNSET = 'unset';
 
 interface ConfirmResult {
@@ -22,10 +22,14 @@ function metaMessage(state?: string): string {
   return 'Pagamento confirmado.';
 }
 
+function initialMethod(defaultMethod?: string): string {
+  return defaultMethod && (PAYMENT_METHODS as readonly string[]).includes(defaultMethod) ? defaultMethod : UNSET;
+}
+
 /** Manual, explicit payment confirmation. Only this action can create the Purchase event. */
 export function ConfirmPayment({ order, className, defaultMethod }: { order: Order; className?: string; defaultMethod?: string }) {
   const [open, setOpen] = useState(false);
-  const [method, setMethod] = useState<string>(defaultMethod ?? UNSET);
+  const [method, setMethod] = useState<string>(initialMethod(defaultMethod));
   const [reference, setReference] = useState('');
   const [result, setResult] = useState('');
   const qc = useQueryClient();
