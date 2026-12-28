@@ -36,3 +36,8 @@
 - [ ] Texto sobre a identidade do vendedor e a relação com os titulares: o utilizador respondeu «não por enquanto»; campo vazio no painel.
 
 - [x] Novo Pixel Meta KAMBA (1836299267662574) + API de Conversões, ligado pelo novo perfil.
+
+## Códigos nas páginas (28/12/2026)
+- [x] Pixel UTMify e script de UTMs nas páginas de clientes (fora do painel); campos do checkout protegidos.
+- [ ] Deixar só o código que o utilizador vai enviar: aguarda o código.
+- [ ] Evitar eventos em duplicado: o pixel da UTMify também envia ao Pixel Meta KAMBA, tal como o site; aguarda decisão do utilizador.
