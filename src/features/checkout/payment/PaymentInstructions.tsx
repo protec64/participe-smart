@@ -11,21 +11,19 @@ export function PaymentInstructions({ walletId, walletName, sellerNotice }: Paym
   const steps = walletId === 'transferencia'
     ? [
         'Abra a aplicação do seu banco (homebanking ou app).',
-        'Escolha a opção de transferência bancária.',
-        'Copie e introduza o IBAN indicado acima.',
-        'Introduza o valor exacto do seu pedido.',
-        'Verifique se o titular corresponde ao indicado.',
-        'Confirme a transferência no seu banco.',
-        'Guarde o comprovativo e envie-o abaixo.',
+        'Selecione a opção de transferência bancária.',
+        'Introduza o IBAN indicado acima.',
+        'Introduza o valor total do pedido.',
+        'Confira os dados do destinatário e confirme a transferência.',
+        'Envie o comprovativo de pagamento.',
       ]
     : [
-        `Aceda à sua aplicação ${walletName}.`,
-        'Escolha a opção de transferência de dinheiro.',
-        'Introduza o número indicado acima.',
-        'Introduza o valor exacto do seu pedido.',
-        'Verifique se o nome do destinatário corresponde ao indicado.',
-        `Confirme a transferência na aplicação ${walletName}.`,
-        'Guarde o comprovativo e envie-o abaixo.',
+        `Abra a aplicação ${walletName}.`,
+        'Selecione a opção Transferência Express.',
+        'Introduza o número de telemóvel indicado.',
+        'Introduza o valor total do pedido.',
+        'Confira os dados do destinatário e confirme a transferência.',
+        'Envie o comprovativo de pagamento.',
       ];
   return (
     <section aria-labelledby="payment-steps" className="space-y-3">
@@ -41,7 +39,7 @@ export function PaymentInstructions({ walletId, walletName, sellerNotice }: Paym
       {sellerNotice && <p className="text-sm bg-muted rounded-lg p-3 leading-6">{sellerNotice}</p>}
       <p className="text-xs text-muted-foreground flex gap-2 items-start">
         <ShieldAlert className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
-        Nunca pedimos o PIN nem códigos de segurança da sua conta. Não os partilhe com ninguém.
+        Nunca partilhe o seu PIN ou códigos de segurança. Confira o destinatário antes de transferir.
       </p>
     </section>
   );
