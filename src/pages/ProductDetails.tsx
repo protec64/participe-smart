@@ -1,4 +1,4 @@
-import xiaomiLogo from "@/assets/xiaomi-logo.svg.asset.json";
+import kambaLogo from "@/assets/kamba-card-logo-full.png";
 import { useState } from "react";
 import { useParams } from "react-router-dom";
 import { ArrowLeft, Star, ShoppingCart, Truck, Shield, Clock, Check } from "lucide-react";
@@ -37,11 +37,10 @@ const ProductDetails = () => {
         <div className="container mx-auto px-4 py-4 flex items-center justify-between">
           <a href="#" onClick={(e) => { e.preventDefault(); window.location.href = "/loja" + window.location.search; }} className="flex items-center gap-2">
             <img 
-              src={xiaomiLogo.url}
-              alt="Logótipo da Xiaomi"
-              className="h-6 w-auto" 
+              src={kambaLogo}
+              alt="Kamba Card"
+              className="h-7 w-auto" 
             />
-            <span className="text-lg font-semibold text-card-foreground">Kamba Card</span>
           </a>
 
           <button
