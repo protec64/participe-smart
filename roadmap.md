@@ -35,4 +35,4 @@
 - [x] Painel: carteiras editáveis, comprovativo ligado à encomenda, estados e acções (visualizar, confirmar, recusar, solicitar novo).
 - [ ] Texto sobre a identidade do vendedor e a relação com os titulares: o utilizador respondeu «não por enquanto»; campo vazio no painel.
 
-- [ ] Novo Pixel Meta + API de Conversões: desligar o perfil antigo, ligar o NOVO perfil Meta do utilizador (nenhum Pixel das ligações existentes), gravar pixel_id, redeploy das 3 funções e testar a recepção.
+- [x] Novo Pixel Meta KAMBA (1836299267662574) + API de Conversões, ligado pelo novo perfil.
