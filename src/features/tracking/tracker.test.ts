@@ -8,10 +8,15 @@ describe('páginas medidas', () => {
   it('exclui o painel e o início de sessão do rastreio comercial', () => {
     expect(isTrackedPath('/admin')).toBe(false);
     expect(isTrackedPath('/auth/callback')).toBe(false);
-    for (const path of ['/', '/loja', '/produto/3', '/checkout/3', '/encomenda/3']) expect(isTrackedPath(path)).toBe(true);
+    expect(isTrackedPath('/')).toBe(false);
+    for (const path of ['/k7f2m9x4q1', '/checkout/3', '/encomenda/3']) expect(isTrackedPath(path)).toBe(true);
   });
   it('só o checkout é início de checkout; produto e checkout usam o produto real', () => {
     expect(describePage('/checkout/3')).toEqual({ category: 'Checkout', legacyId: 3, checkout: true });
+    expect(describePage('/checkout/6')).toEqual({ category: 'Checkout', legacyId: 6, checkout: true });
+    expect(describePage('/k7f2m9x4q1')).toEqual({ category: 'Checkout', legacyId: 6, checkout: true });
+    expect(describePage('/b3n8v6t2y5').legacyId).toBe(7);
+    expect(describePage('/r9h4c2j7w3').legacyId).toBe(8);
     expect(describePage('/produto/5')).toEqual({ category: 'Produto', legacyId: 5, checkout: false });
     expect(describePage('/loja')).toEqual({ category: 'Loja', checkout: false });
     expect(describePage('/encomenda/3').legacyId).toBeUndefined();

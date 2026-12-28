@@ -68,13 +68,18 @@ export async function currentPermission(): Promise<Permission> {
 
 /** Administration and sign-in pages are never part of commercial measurement. */
 export function isTrackedPath(pathname: string): boolean {
-  return !pathname.startsWith('/admin') && !pathname.startsWith('/auth');
+  // "/" only redirects to the first checkout, which reports the visit itself.
+  return pathname !== '/' && !pathname.startsWith('/admin') && !pathname.startsWith('/auth');
 }
 
+/** Checkouts published under their own address, by catalogue number. Keep in step with the routes in App.tsx. */
+const CHECKOUT_PATHS: Record<string, number> = { '/k7f2m9x4q1': 6, '/b3n8v6t2y5': 7, '/r9h4c2j7w3': 8 };
+
 export function describePage(pathname: string): { category: string; legacyId?: number; checkout: boolean } {
-  const product = /^\/(produto|checkout)\/([1-5])\/?$/.exec(pathname);
+  const direct = CHECKOUT_PATHS[pathname.replace(/\/$/, '')];
+  if (direct) return { category: 'Checkout', legacyId: direct, checkout: true };
+  const product = /^\/(produto|checkout)\/([1-9]\d?)\/?$/.exec(pathname);
   if (product) return { category: product[1] === 'checkout' ? 'Checkout' : 'Produto', legacyId: Number(product[2]), checkout: product[1] === 'checkout' };
-  if (pathname === '/') return { category: 'Página de vendas', checkout: false };
   if (pathname.startsWith('/loja')) return { category: 'Loja', checkout: false };
   if (pathname.startsWith('/encomenda/')) return { category: 'Encomenda registada', checkout: false };
   return { category: 'Página', checkout: false };
@@ -120,7 +125,7 @@ function contentParams(page: { category: string }, product: TrackedProduct | nul
   const params: Record<string, unknown> = { content_name: product.name, content_category: page.category, content_ids: [product.id], content_type: 'product' };
   if (typeof product.price_cents === 'number') {
     params.value = product.price_cents / 100;
-    params.currency = 'MZN';
+    params.currency = 'AOA';
   }
   return params;
 }
@@ -208,7 +213,7 @@ export async function trackOrderEvent(name: OrderEvent, eventId: string | undefi
   const [config, permission] = await Promise.all([loadConfig(), currentPermission()]);
   if (!config || !runsHere(config) || !permission.advertising || !config.pixelEnabled || config.events[name] === false) return;
   localStorage.setItem(key, '1');
-  pixelTrack(config.pixelId, name, eventId, { value: order.total_cents / 100, currency: 'MZN', content_ids: [order.product_id], content_type: 'product', content_name: order.product_name, num_items: order.quantity, order_id: order.order_number });
+  pixelTrack(config.pixelId, name, eventId, { value: order.total_cents / 100, currency: 'AOA', content_ids: [order.product_id], content_type: 'product', content_name: order.product_name, num_items: order.quantity, order_id: order.order_number });
 }
 
 /** Applies a changed cookie choice at once, in the browser and on the server. */

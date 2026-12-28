@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { invoke } from '@/features/checkout/api';
-import { money, type Order } from '@/features/checkout/types';
+import { money, provinces, type Order } from '@/features/checkout/types';
 import { Choice } from './Controls';
 
 export const PAYMENT_METHODS = ['M-Pesa', 'e-Mola', 'mKesh', 'Transferência bancária', 'Outro'] as const;
@@ -64,7 +64,7 @@ export function ConfirmPayment({ order, className, defaultMethod }: { order: Ord
     ['Valor do produto', money(order.unit_price_cents * order.quantity)],
     ['Valor do frete', money(order.shipping_cents)],
     ['Valor total', money(order.total_cents)],
-    ['Moeda', 'MZN (metical)'],
+    ['Moeda', (provinces as readonly string[]).includes(order.province) ? 'AOA (kwanza)' : 'MZN (metical)'],
   ];
   return (
     <div className={className}>

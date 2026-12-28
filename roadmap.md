@@ -34,3 +34,5 @@
 - [x] Página «Finalize o seu pagamento» com M-Pesa, e-Mola e mKesh, instruções e envio do comprovativo no site; WhatsApp retirado do checkout.
 - [x] Painel: carteiras editáveis, comprovativo ligado à encomenda, estados e acções (visualizar, confirmar, recusar, solicitar novo).
 - [ ] Texto sobre a identidade do vendedor e a relação com os titulares: o utilizador respondeu «não por enquanto»; campo vazio no painel.
+
+- [ ] Novo Pixel Meta + API de Conversões: aguarda a escolha do Pixel pelo utilizador; depois ligar a conexão «NOVO PIXEL», gravar pixel_id, redeploy das 3 funções e testar a recepção.

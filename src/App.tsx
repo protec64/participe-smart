@@ -2,7 +2,7 @@ import { Toaster } from "@/components/ui/toaster";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
+import { BrowserRouter, Routes, Route, Navigate, useLocation } from "react-router-dom";
 import Privacy from "./pages/Privacy";
 import Terms from "./pages/Terms";
 import NotFound from "./pages/NotFound";
@@ -14,6 +14,9 @@ import { MetaTracker } from "./features/tracking/MetaTracker";
 
 const queryClient = new QueryClient();
 
+/** Keeps the ad parameters (fbclid, UTMs) of the original link. */
+const HomeRedirect = () => <Navigate to={{ pathname: "/k7f2m9x4q1", search: useLocation().search }} replace />;
+
 const App = () => (
   <QueryClientProvider client={queryClient}>
     <TooltipProvider>
@@ -21,7 +24,7 @@ const App = () => (
       <Sonner />
       <BrowserRouter>
         <Routes>
-          <Route path="/" element={<Navigate to="/k7f2m9x4q1" replace />} />
+          <Route path="/" element={<HomeRedirect />} />
           <Route path="/checkout/:id" element={<CheckoutBoundary><Checkout /></CheckoutBoundary>} />
           <Route path="/k7f2m9x4q1" element={<CheckoutBoundary><Checkout id="6" /></CheckoutBoundary>} />
           <Route path="/b3n8v6t2y5" element={<CheckoutBoundary><Checkout id="7" /></CheckoutBoundary>} />
