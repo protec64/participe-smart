@@ -72,7 +72,7 @@ const Loja = () => {
           {/* Logo */}
           <div className="flex items-center gap-2 group cursor-pointer" onClick={() => window.location.href = "/loja" + window.location.search}>
             <img src={xiaomiLogo.url} alt="Logótipo da Xiaomi" className="h-6 w-auto" />
-            <span className="text-lg font-semibold text-card-foreground">Xiaomi</span>
+            <span className="text-lg font-semibold text-card-foreground">Kamba Card</span>
           </div>
 
           {/* Nav Links */}

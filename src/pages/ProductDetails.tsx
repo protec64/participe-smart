@@ -41,7 +41,7 @@ const ProductDetails = () => {
               alt="Logótipo da Xiaomi"
               className="h-6 w-auto" 
             />
-            <span className="text-lg font-semibold text-card-foreground">Xiaomi</span>
+            <span className="text-lg font-semibold text-card-foreground">Kamba Card</span>
           </a>
 
           <button
