@@ -136,7 +136,7 @@ export default function Checkout({ id: fixedId }: { id?: string } = {}) {
           </section>
         </div>
       </main>
-      <CheckoutFooter>© {new Date().getFullYear()} Xiaomi</CheckoutFooter>
+      <CheckoutFooter>© {new Date().getFullYear()} kamba card</CheckoutFooter>
     </div>
   );
 }

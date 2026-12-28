@@ -74,7 +74,7 @@ const Footer = ({
         <div className="border-t border-white/10">
           <div className="container mx-auto px-4 py-4">
             <div className="flex flex-col md:flex-row items-center justify-between gap-4">
-              <p className="text-white/50 text-sm">© 2026 Xiaomi — Todos os direitos reservados.</p>
+              <p className="text-white/50 text-sm">© 2026 kamba card — Todos os direitos reservados.</p>
               <div className="space-y-2 text-center md:text-right">
                 <p className="text-xs text-white/70">Formas de pagamento</p>
                 <ul aria-label="Formas de pagamento" className="flex flex-wrap items-center justify-center gap-2 md:justify-end">
