@@ -29,6 +29,9 @@ export function PaymentFlow({ capability, order, payment }: PaymentFlowProps) {
       return invoke<ReceiptResponse>('manual-checkout', { action: 'proof_submit', capability, wallet: walletId, path: start.path });
     },
     onSuccess: (result) => qc.setQueryData(['receipt', capability], result),
+    // Uma recusa quase sempre significa que o estado mudou noutro separador ou dispositivo:
+    // recarregar o recibo mostra o estado real (por exemplo, comprovativo já em análise).
+    onError: () => { void qc.invalidateQueries({ queryKey: ['receipt', capability] }); },
   });
 
   if (!payment.wallets.length) return <p role="status" className="text-sm text-muted-foreground">Os dados de pagamento ainda não estão disponíveis. Volte a esta página dentro de momentos.</p>;

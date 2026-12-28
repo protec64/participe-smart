@@ -54,7 +54,9 @@ const PROOF_CLOSED = 'Esta encomenda não aceita comprovativos neste momento';
 async function proofOrder(db: Db, capabilityHash: string) {
   const { data: o } = await db.from('orders').select('id,status,paid_at,deleted_at').eq('capability_hash', capabilityHash).maybeSingle();
   if (!o || o.deleted_at) return { error: 'Encomenda não encontrada' };
-  if (o.paid_at || !PROOF_OPEN.includes(o.status)) return { error: PROOF_CLOSED };
+  if (o.paid_at) return { error: 'Este pedido já está pago.' };
+  if (o.status === 'proof_review') return { error: 'O comprovativo enviado está em análise. Aguarde a confirmação da nossa equipa.' };
+  if (!PROOF_OPEN.includes(o.status)) return { error: PROOF_CLOSED };
   return { o };
 }
 /** Reads only the first bytes of the stored file to check what it really is. */
