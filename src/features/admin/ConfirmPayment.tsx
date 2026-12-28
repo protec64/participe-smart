@@ -13,6 +13,7 @@ const UNSET = 'unset';
 
 interface ConfirmResult {
   meta?: { state: string; error?: string | null } | null;
+  utmify?: { ok: boolean; skipped?: boolean; error?: string } | null;
 }
 
 function metaMessage(state?: string): string {
@@ -22,16 +23,24 @@ function metaMessage(state?: string): string {
   return 'Pagamento confirmado.';
 }
 
+function utmifyMessage(u?: { ok: boolean; skipped?: boolean; error?: string } | null): string {
+  if (!u) return '';
+  if (u.ok && u.skipped) return ' UTMify: envio ignorado (integração desligada, sem token ou encomenda de teste).';
+  if (u.ok) return ' UTMify: venda aprovada enviada.';
+  return ` UTMify: falhou — ${u.error ?? 'motivo desconhecido'}. Registe-se no histórico da encomenda.`;
+}
+
 function initialMethod(defaultMethod?: string): string {
   return defaultMethod && (PAYMENT_METHODS as readonly string[]).includes(defaultMethod) ? defaultMethod : UNSET;
 }
 
-/** Manual, explicit payment confirmation. Only this action can create the Purchase event. */
+/** Confirmação manual e explícita do pagamento. Só esta acção cria o evento Purchase. */
 export function ConfirmPayment({ order, className, defaultMethod }: { order: Order; className?: string; defaultMethod?: string }) {
   const [open, setOpen] = useState(false);
   const [method, setMethod] = useState<string>(initialMethod(defaultMethod));
   const [reference, setReference] = useState('');
   const [result, setResult] = useState('');
+  const [utmifyResult, setUtmifyResult] = useState('');
   const qc = useQueryClient();
   const confirm = useMutation({
     mutationFn: () =>
@@ -44,6 +53,7 @@ export function ConfirmPayment({ order, className, defaultMethod }: { order: Ord
       }),
     onSuccess: (r) => {
       setResult(metaMessage(r.meta?.state));
+      setUtmifyResult(utmifyMessage(r.utmify));
       setOpen(false);
       for (const key of ['admin-orders', 'admin-metrics', 'admin-order', 'admin-meta-events']) qc.invalidateQueries({ queryKey: [key] });
     },
@@ -57,6 +67,7 @@ export function ConfirmPayment({ order, className, defaultMethod }: { order: Ord
           PAGAMENTO CONFIRMADO
         </p>
         {result && <p role="status" className="text-xs text-muted-foreground mt-1">{result}</p>}
+        {utmifyResult && <p role="status" className="text-xs text-muted-foreground mt-1">{utmifyResult}</p>}
       </div>
     );
   if (order.status === 'cancelled') return null;

@@ -10,7 +10,16 @@ function text(value: unknown) {
   return typeof value === 'string' && value.trim() ? value.trim() : null;
 }
 
-/** Token of the UTMify API, or null when the integration is off or there is no token saved. */
+/** UTMify espera "YYYY-MM-DD HH:MM:SS" (não ISO 8601 com T e Z). */
+function utmifyDate(value: unknown): string | null {
+  if (!value) return null;
+  const d = new Date(typeof value === 'string' ? value : String(value));
+  if (Number.isNaN(d.getTime())) return null;
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())} ${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}:${pad(d.getUTCSeconds())}`;
+}
+
+/** Token da API UTMify, ou null quando a integração está desligada / sem token guardado. */
 async function credentials(db: Db): Promise<string | null> {
   const { data: cfg } = await db
     .from('checkout_settings')
@@ -24,36 +33,57 @@ async function credentials(db: Db): Promise<string | null> {
   return token;
 }
 
-async function post(token: string, payload: unknown): Promise<{ ok: boolean; code: number }> {
+interface PostResult { ok: boolean; code: number; message: string | null }
+
+async function post(token: string, payload: unknown): Promise<PostResult> {
   try {
     const res = await fetch(ENDPOINT, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'x-api-token': token },
       body: JSON.stringify(payload),
     });
-    return { ok: res.ok, code: res.status };
+    let message: string | null = null;
+    try {
+      const body = await res.json() as { message?: unknown; error?: unknown };
+      if (typeof body?.message === 'string') message = body.message;
+      else if (typeof body?.error === 'string') message = body.error;
+    } catch {
+      try {
+        const raw = await res.text();
+        if (raw) message = raw.slice(0, 200);
+      } catch { /* nada a ler */ }
+    }
+    return { ok: res.ok, code: res.status, message };
   } catch {
-    return { ok: false, code: 0 };
+    return { ok: false, code: 0, message: null };
   }
 }
 
-/** Leaves a note in the order history so a refused UTMify sale is visible in the admin panel. */
-async function noteFailure(db: Db, order: { id: string; status: string }, label: string, error: string) {
+function refusalError(res: PostResult, kind: 'venda' | 'venda de teste'): string {
+  const tail = res.message ? ` — ${res.message}` : '';
+  if (!res.code) return `Não foi possível contactar a UTMify.${tail}`;
+  if (res.code === 401 || res.code === 403) return `A UTMify recusou ${kind} (token inválido). Confirme o token da API.${tail}`;
+  if (res.code === 400 || res.code === 422) return `A UTMify recusou ${kind} (dados inválidos).${tail}`;
+  return `A UTMify recusou ${kind} (código ${res.code}).${tail}`;
+}
+
+/** Deixa uma nota no histórico para a recusa ficar visível no painel. */
+async function noteFailure(db: Db, order: { id: string; status: string }, error: string) {
   try {
     await db.from('order_history').insert({
       order_id: order.id,
       old_status: order.status,
       new_status: order.status,
-      note: `UTMify: envio da venda «${label}» falhou. ${error}`,
+      note: `UTMify: ${error}`,
     });
   } catch {
-    // The history note is a convenience: never break the order flow because of it.
+    // A nota é conveniência: nunca quebra o fluxo da encomenda.
   }
 }
 
 /**
- * Sends the order to the UTMify webhook. Silent when the integration is off, the token is missing,
- * the order is a test or it was already sent in this status. Never breaks the order flow.
+ * Envia a encomenda para a UTMify. Silencioso quando a integração está desligada, falta token,
+ * é encomenda de teste ou já foi enviada neste estado. Nunca quebra o fluxo da encomenda.
  */
 export async function sendUtmifyOrder(db: Db, orderId: string): Promise<{ ok: boolean; skipped?: boolean; error?: string }> {
   const { data: order } = await db.from('orders').select('*').eq('id', orderId).maybeSingle();
@@ -62,7 +92,9 @@ export async function sendUtmifyOrder(db: Db, orderId: string): Promise<{ ok: bo
   const token = await credentials(db);
   if (!token) return { ok: true, skipped: true };
 
-  const status = PAID.includes(order.status) ? 'paid' : order.status === 'cancelled' ? 'refused' : 'waiting_payment';
+  // Pago sempre que o estado de logística esteja à frente OU o pagamento foi confirmado (paid_at).
+  const isPaid = PAID.includes(order.status) || Boolean(order.paid_at);
+  const status = order.status === 'cancelled' ? 'refused' : isPaid ? 'paid' : 'waiting_payment';
   const sentColumn = status === 'paid' ? 'utmify_paid_at' : status === 'refused' ? 'utmify_refused_at' : 'utmify_created_at';
   if (order[sentColumn]) return { ok: true, skipped: true };
 
@@ -72,17 +104,17 @@ export async function sendUtmifyOrder(db: Db, orderId: string): Promise<{ ok: bo
     platform: PLATFORM,
     paymentMethod: 'pix',
     status,
-    createdAt: order.created_at,
-    approvedDate: status === 'paid' ? (order.paid_at ?? order.updated_at) : null,
+    createdAt: utmifyDate(order.created_at),
+    approvedDate: status === 'paid' ? utmifyDate(order.paid_at ?? order.updated_at) : null,
     refundedAt: null,
     customer: {
       name: order.customer_name,
       email: text(order.email),
-      phone: order.phone,
+      phone: String(order.phone ?? '').replace(/\D+/g, ''),
       document: null,
     },
     product: {
-      id: order.product_id,
+      id: String(order.product_id ?? ''),
       name: order.product_name,
       quantity: order.quantity,
       priceInCents: order.unit_price_cents,
@@ -111,11 +143,9 @@ export async function sendUtmifyOrder(db: Db, orderId: string): Promise<{ ok: bo
 
   const res = await post(token, payload);
   if (!res.ok) {
-    const error = res.code
-      ? `A UTMify recusou a venda (código ${res.code}). Confirme o token da API.`
-      : 'Não foi possível contactar a UTMify.';
-    // The waiting_payment notice is sent on order creation: only failures of the paid/refused sale are noted.
-    if (status !== 'waiting_payment') await noteFailure(db, order, status, error);
+    const error = refusalError(res, 'venda');
+    // O aviso de "aguarda pagamento" é dispensável: só as falhas de venda paga/recusada ficam registadas.
+    if (status !== 'waiting_payment') await noteFailure(db, order, error);
     return { ok: false, error };
   }
   await db.from('orders').update({ [sentColumn]: new Date().toISOString() }).eq('id', order.id);
@@ -123,8 +153,8 @@ export async function sendUtmifyOrder(db: Db, orderId: string): Promise<{ ok: bo
 }
 
 /**
- * Sends a fictional, already approved sale to UTMify. Used by the admin panel to check the
- * integration without creating a real order. Nothing is written to the orders table.
+ * Envia uma venda fictícia já aprovada para a UTMify. Serve para testar a integração sem
+ * criar encomenda real. Nada é escrito na tabela de encomendas.
  */
 export async function sendUtmifyTestOrder(db: Db): Promise<{ ok: boolean; error?: string }> {
   const token = await credentials(db);
@@ -137,8 +167,8 @@ export async function sendUtmifyTestOrder(db: Db): Promise<{ ok: boolean; error?
     platform: PLATFORM,
     paymentMethod: 'pix',
     status: 'paid',
-    createdAt: now.toISOString(),
-    approvedDate: now.toISOString(),
+    createdAt: utmifyDate(now.toISOString()),
+    approvedDate: utmifyDate(now.toISOString()),
     refundedAt: null,
     customer: {
       name: 'Cliente de teste',
@@ -175,13 +205,6 @@ export async function sendUtmifyTestOrder(db: Db): Promise<{ ok: boolean; error?
   };
 
   const res = await post(token, payload);
-  if (!res.ok) {
-    return {
-      ok: false,
-      error: res.code
-        ? `A UTMify recusou a venda de teste (código ${res.code}). Confirme o token da API.`
-        : 'Não foi possível contactar a UTMify. Tente novamente.',
-    };
-  }
+  if (!res.ok) return { ok: false, error: refusalError(res, 'venda de teste') };
   return { ok: true };
 }
