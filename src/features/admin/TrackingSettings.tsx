@@ -6,6 +6,7 @@ import { Input } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
 import { invoke } from '@/features/checkout/api';
 import type { Settings } from '@/features/checkout/types';
+import { UtmifySettings } from './UtmifySettings';
 
 const EVENTS: [string, string][] = [
   ['PageView', 'Ao entrar em qualquer página pública'],
@@ -103,6 +104,7 @@ export function TrackingSettings() {
     <section className="space-y-5 max-w-2xl">
       <h2 className="font-semibold text-xl">Rastreamento e Integrações</h2>
       {q.isPending ? <p role="status">A carregar configurações…</p> : q.error ? <p role="alert">{q.error.message}</p> : <Form key={q.data.updated_at} value={q.data} />}
+      <UtmifySettings />
     </section>
   );
 }

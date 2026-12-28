@@ -2,6 +2,7 @@ import { z } from 'npm:zod@3';
 import { adminClient, corsHeaders, response, hash, provinces, receipt } from '../_shared/manual.ts';
 import { PROOF_BUCKET, MAX_PROOF_BYTES, WALLETS, PROOF_TYPES, PROOF_OPEN, readWallets, sniffProof, proofPathValid, type WalletId, type ProofMime } from './proof.ts';
 import { SITE_EVENTS, sendMeta, sendSiteEvents, processDueMetaEvents } from '../_shared/meta.ts';
+import { sendUtmifyOrder } from '../_shared/utmify.ts';
 
 const NOTICE_VERSION = 'mz-checkout-v2';
 const NOTICE = 'Publicidade Meta: visitas a páginas, visualização de conteúdo, início de checkout, encomenda, contacto e pagamento confirmado, com navegador, endereço IP e identificadores de atribuição. Activa por omissão fora das regiões que exigem consentimento prévio; telemóvel, e-mail, nome e localidade só com aceitação explícita. Pode recusar em Definições de cookies.';
@@ -125,6 +126,7 @@ Deno.serve(async req => {
       const { data: o, error } = await db.rpc('create_manual_order', { p_hash: capabilityHash, p_data: { ...body.data, source_url: cleanUrl(body.data.source_url), client_user_agent: userAgent(req, body.user_agent), client_ip: clientIp(req) } });
       if (error) return response({ error: error.message }, 400);
       await sendMeta(o.id, 'Lead');
+      void sendUtmifyOrder(db, o.id).catch(() => null);
       const ids = await orderEventIds(db, o.id);
       return response({ order: receipt(o), event_id: ids.Lead, events: ids });
     }
@@ -158,6 +160,7 @@ Deno.serve(async req => {
     else if (body.action === 'contact') { const result = await db.rpc('record_order_contact', { p_hash: capabilityHash, p_event: body.event_id }); if (result.error) throw result.error; o = result.data; }
     else { const result = await db.from('orders').select('*').eq('capability_hash', capabilityHash).maybeSingle(); if (result.error) throw result.error; o = result.data; }
     if (!o) return response({ order: null });
+    void sendUtmifyOrder(db, o.id).catch(() => null);
     // The WhatsApp link is kept only for pages published before payment moved to the site.
     const { data: cfg } = await db.from('checkout_settings').select('whatsapp,whatsapp_message').eq('id', 1).maybeSingle();
     if (body.action === 'contact') await sendMeta(o.id, 'Contact');
