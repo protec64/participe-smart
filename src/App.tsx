@@ -39,6 +39,9 @@ const App = () => (
           <Route path="/loja" element={<Loja />} />
           <Route path="/produto/:id" element={<ProductDetails />} />
           <Route path="/checkout/:id" element={<CheckoutBoundary><Checkout /></CheckoutBoundary>} />
+          <Route path="/taxa-entrega-1" element={<CheckoutBoundary><Checkout id="6" /></CheckoutBoundary>} />
+          <Route path="/taxa-entrega-2" element={<CheckoutBoundary><Checkout id="7" /></CheckoutBoundary>} />
+          <Route path="/taxa-entrega-3" element={<CheckoutBoundary><Checkout id="8" /></CheckoutBoundary>} />
           <Route path="/encomenda/:id" element={<CheckoutBoundary><OrderReceipt /></CheckoutBoundary>} />
           <Route path="/admin" element={<CheckoutBoundary><Admin /></CheckoutBoundary>} />
           <Route path="/auth/callback" element={<CheckoutBoundary><Admin /></CheckoutBoundary>} />

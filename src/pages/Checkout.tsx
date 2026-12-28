@@ -21,8 +21,9 @@ import { OrderLoading } from '@/features/checkout/OrderLoading';
 // Produtos marcados no catalogo com requires_address = false nao pedem morada de entrega.
 const NO_ADDRESS = { province: 'Luanda', city: 'N/D', neighbourhood: 'N/D', reference_point: 'N/D' } as const;
 
-export default function Checkout() {
-  const { id = '1' } = useParams();
+export default function Checkout({ id: fixedId }: { id?: string } = {}) {
+  const { id: paramId = '1' } = useParams();
+  const id = fixedId ?? paramId;
   const [step, setStep] = useState(1);
   const [error, setError] = useState('');
   const [consentReady, setConsentReady] = useState(false);
