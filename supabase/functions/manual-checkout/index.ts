@@ -160,7 +160,7 @@ Deno.serve(async req => {
     const { data: cfg } = await db.from('checkout_settings').select('whatsapp,whatsapp_message').eq('id', 1).maybeSingle();
     if (body.action === 'contact') await sendMeta(o.id, 'Contact');
     const ids = await orderEventIds(db, o.id);
-    const [whole, fraction] = (o.total_cents / 100).toFixed(2).split('.'); const money = whole.replace(/\B(?=(\d{3})+(?!\d))/g, '.') + ',' + fraction + ' MT';
+    const [whole, fraction] = (o.total_cents / 100).toFixed(2).split('.'); const money = whole.replace(/\B(?=(\d{3})+(?!\d))/g, '.') + ',' + fraction + ' Kz';
     const text = (cfg?.whatsapp_message ?? 'Encomenda #{pedido}: {produto}, quantidade {quantidade}, total {total}.').replaceAll('{pedido}', o.order_number).replaceAll('{produto}', o.product_name).replaceAll('{entrega}', o.shipping_name).replaceAll('{quantidade}', String(o.quantity)).replaceAll('{total}', money);
     return response({ order: receipt(o), payment: await paymentInfo(db, o.id), whatsapp_url: cfg?.whatsapp ? `https://wa.me/${cfg.whatsapp}?text=${encodeURIComponent(text)}` : null, event_id: ids.Contact, events: ids });
   } catch { return response({ error: 'Não foi possível concluir. Tente novamente; a encomenda não será duplicada.' }, 500); }
