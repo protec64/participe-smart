@@ -2,7 +2,7 @@ import { createClient } from 'npm:@supabase/supabase-js@2';
 import { z } from 'npm:zod@3';
 import { adminClient, corsHeaders, response } from '../_shared/manual.ts';
 import { ORDER_EVENTS, sendMeta, sendSiteEvents, processDueMetaEvents, testMetaConnection } from '../_shared/meta.ts';
-import { sendUtmifyTestOrder } from '../_shared/utmify.ts';
+import { sendUtmifyOrder, sendUtmifyTestOrder } from '../_shared/utmify.ts';
 
 const statuses = ['awaiting_payment', 'in_service', 'paid', 'preparing', 'shipped', 'delivered', 'cancelled'] as const;
 const methods = ['M-Pesa', 'e-Mola', 'mKesh', 'MULTICAIXA Express', 'Transferência bancária', 'Outro'] as const;
@@ -31,13 +31,16 @@ Deno.serve(async req => {
 
     if (b.action === 'status') {
       const { data: o, error } = await client.rpc('change_order_status', { p_order: b.order_id, p_status: b.status, p_confirm: b.confirm }); if (error) return response({ error: error.message }, 400);
-      return response({ ok: true, meta: b.status === 'paid' ? await sendMeta(o.id, 'Purchase') : null });
+      // Moving the order to paid/preparing/shipped/delivered or cancelling must reach UTMify as well.
+      const utmify = await sendUtmifyOrder(adminClient(), o.id).catch(() => null);
+      return response({ ok: true, meta: b.status === 'paid' ? await sendMeta(o.id, 'Purchase') : null, utmify });
     }
     if (b.action === 'confirm_payment') {
       // The payment and its pending Purchase event are committed together in the database; the send comes after.
       const { data: o, error } = await client.rpc('confirm_order_payment', { p_order: b.order_id, p_expected_total: b.expected_total, p_method: b.method ?? null, p_reference: b.reference ?? null });
       if (error) return response({ error: error.message }, 400);
-      return response({ ok: true, order: { id: o.id, paid_at: o.paid_at, status: o.status }, meta: await sendMeta(o.id, 'Purchase') });
+      const utmify = await sendUtmifyOrder(adminClient(), o.id).catch(() => null);
+      return response({ ok: true, order: { id: o.id, paid_at: o.paid_at, status: o.status }, meta: await sendMeta(o.id, 'Purchase'), utmify });
     }
     if (b.action === 'review_proof') {
       // Refusing a proof or asking for a new one never touches the payment or the Purchase event.

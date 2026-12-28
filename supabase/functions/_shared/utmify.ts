@@ -37,20 +37,34 @@ async function post(token: string, payload: unknown): Promise<{ ok: boolean; cod
   }
 }
 
+/** Leaves a note in the order history so a refused UTMify sale is visible in the admin panel. */
+async function noteFailure(db: Db, order: { id: string; status: string }, label: string, error: string) {
+  try {
+    await db.from('order_history').insert({
+      order_id: order.id,
+      old_status: order.status,
+      new_status: order.status,
+      note: `UTMify: envio da venda «${label}» falhou. ${error}`,
+    });
+  } catch {
+    // The history note is a convenience: never break the order flow because of it.
+  }
+}
+
 /**
  * Sends the order to the UTMify webhook. Silent when the integration is off, the token is missing,
  * the order is a test or it was already sent in this status. Never breaks the order flow.
  */
-export async function sendUtmifyOrder(db: Db, orderId: string): Promise<void> {
+export async function sendUtmifyOrder(db: Db, orderId: string): Promise<{ ok: boolean; skipped?: boolean; error?: string }> {
   const { data: order } = await db.from('orders').select('*').eq('id', orderId).maybeSingle();
-  if (!order || order.deleted_at || order.is_test) return;
+  if (!order || order.deleted_at || order.is_test) return { ok: true, skipped: true };
 
   const token = await credentials(db);
-  if (!token) return;
+  if (!token) return { ok: true, skipped: true };
 
   const status = PAID.includes(order.status) ? 'paid' : order.status === 'cancelled' ? 'refused' : 'waiting_payment';
   const sentColumn = status === 'paid' ? 'utmify_paid_at' : status === 'refused' ? 'utmify_refused_at' : 'utmify_created_at';
-  if (order[sentColumn]) return;
+  if (order[sentColumn]) return { ok: true, skipped: true };
 
   const utm = (order.utm ?? {}) as Record<string, unknown>;
   const payload = {
@@ -96,8 +110,16 @@ export async function sendUtmifyOrder(db: Db, orderId: string): Promise<void> {
   };
 
   const res = await post(token, payload);
-  if (!res.ok) return;
+  if (!res.ok) {
+    const error = res.code
+      ? `A UTMify recusou a venda (código ${res.code}). Confirme o token da API.`
+      : 'Não foi possível contactar a UTMify.';
+    // The waiting_payment notice is sent on order creation: only failures of the paid/refused sale are noted.
+    if (status !== 'waiting_payment') await noteFailure(db, order, status, error);
+    return { ok: false, error };
+  }
   await db.from('orders').update({ [sentColumn]: new Date().toISOString() }).eq('id', order.id);
+  return { ok: true };
 }
 
 /**
