@@ -12,10 +12,13 @@ import { Dashboard } from '@/features/admin/Dashboard';
 import { Settings } from '@/features/admin/Settings';
 import { EventHistory } from '@/features/admin/EventHistory';
 import { TrackingSettings } from '@/features/admin/TrackingSettings';
+import { useProofNotifications } from '@/features/admin/useProofNotifications';
 import { cn } from '@/lib/utils';
 export default function Admin(){const [session,setSession]=useState<Session|null>(null);const [loading,setLoading]=useState(true);const [params,setParams]=useSearchParams();const qc=useQueryClient();const tab=params.get('tab')??'dashboard';const period=params.get('period')??'7';const today=new Date().toLocaleDateString('en-CA',{timeZone:'Africa/Maputo'});const fromDate=params.get('from')??today;const toDate=params.get('to')??today;
  useEffect(()=>{supabase.auth.getSession().then(({data})=>{setSession(data.session);setLoading(false);});const {data}=supabase.auth.onAuthStateChange((_event,s)=>{setSession(s);setLoading(false);});return()=>data.subscription.unsubscribe();},[]);
  const role=useQuery({queryKey:['admin-role',session?.user.id],enabled:!!session,queryFn:async()=>{const {data,error}=await supabase.rpc('has_role',{_user_id:session!.user.id,_role:'admin'});if(error)throw error;return data;}});
+ // Instalacao do painel como app + aviso quando chega um comprovativo.
+ useProofNotifications(!!role.data);
  useEffect(()=>{if(!role.data)return;const channel=supabase.channel('admin-orders-'+crypto.randomUUID()).on('postgres_changes',{event:'INSERT',schema:'public',table:'orders'},()=>{qc.invalidateQueries({queryKey:['admin-orders']});qc.invalidateQueries({queryKey:['admin-metrics']});}).on('postgres_changes',{event:'UPDATE',schema:'public',table:'orders'},()=>{qc.invalidateQueries({queryKey:['admin-orders']});qc.invalidateQueries({queryKey:['admin-metrics']});}).subscribe();return()=>{void supabase.removeChannel(channel);};},[role.data,qc]);
  function param(key:string,value:string){setParams(p=>{p.set(key,value);if(key==='tab')p.delete('page');return p;});}
  const midnight=new Date(today+'T00:00:00+02:00');let from:string;let to:string;if(period==='custom'){from=new Date(fromDate+'T00:00:00+02:00').toISOString();to=new Date(new Date(toDate+'T00:00:00+02:00').getTime()+86400000).toISOString();}else{const days=period==='today'?1:period==='yesterday'?1:Number(period)||7;from=new Date(midnight.getTime()-(period==='yesterday'?1:days-1)*86400000).toISOString();to=new Date(midnight.getTime()+(period==='yesterday'?0:1)*86400000).toISOString();}

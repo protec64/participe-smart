@@ -1,0 +1,20 @@
+{
+  "name": "Checkout kamba · Painel Admin",
+  "short_name": "Admin Kamba",
+  "description": "Painel de gestão de encomendas e comprovativos",
+  "start_url": "/admin",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0f172a",
+  "theme_color": "#0f172a",
+  "lang": "pt-MZ",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
