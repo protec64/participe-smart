@@ -40,3 +40,7 @@
 ## Códigos nas páginas (28/12/2026)
 - [x] Deixar só o script de UTMs da UTMify nas páginas de clientes (fora do painel); pixel da UTMify retirado, o que evita eventos em duplicado na Meta.
 - [x] Pixel Meta KAMBA mantido (o utilizador não respondeu à pergunta; só retirar se pedir).
+
+## Ligação Meta (31/12/2026)
+- [x] Desligar o perfil anterior e conectar outro perfil Meta.
+- [x] Confirmar ACCOUNT 01, Página Kiala Bettencourt - Gerente e Pixel kamba Moçambique (1194314739642960); aplicar às configurações do site e actualizar o servidor. Acesso ao Pixel confirmado, sem enviar eventos de teste.
